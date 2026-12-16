@@ -1,0 +1,10 @@
+{
+  "source": "https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters",
+  "default": "gptchan",
+  "characters": {
+    "gptchan":    {"name": "지피쨩",     "versions": ["original"]},
+    "claudechan": {"name": "클로드쨩",   "versions": ["original"]},
+    "geminichan": {"name": "제미나이쨩", "versions": ["original"]},
+    "grokchan":   {"name": "그록쨩",     "versions": ["original", "revision"]}
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "ai-chan-3d-kr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "characters": "node scripts/character.mjs list",
+    "build": "node scripts/character.mjs build",
+    "model": "node scripts/character.mjs model",
+    "blend": "node scripts/character.mjs blend",
+    "test": "node --test",
+    "test:viewer": "node scripts/character.mjs test:viewer"
+  },
+  "dependencies": {
+    "three": "0.169.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "meshoptimizer": "1.3.0",
+    "playwright": "1.62.1"
+  }
+}

@@ -1,0 +1,11 @@
+# Local builds and installed dependencies
+node_modules/
+/build/
+/*-chan.html
+
+# Editors and OS
+*.blend[0-9]*
+__pycache__/
+.venv/
+.DS_Store
+Thumbs.db

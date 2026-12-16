@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>지피쨩 · GP-chan 3D 뷰어</title>
+<style>
+{{styles}}</style>
+<script>if(new URLSearchParams(location.search).has('proof'))document.documentElement.className='proof'</script>
+</head>
+<body>
+<canvas aria-label="지피쨩 3D 모델. 마우스 왼쪽 버튼으로 드래그하면 시점이 회전하고 오른쪽 버튼으로 드래그하면 화면이 이동합니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 오므려 확대하거나 축소하세요."></canvas>
+<header><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#075fea" stroke-linejoin="round" stroke-width="4"><path d="M17 4 3 34H37Z"/><path d="M19 17 14 28H26Z" fill="#075fea" stroke="none"/></svg>
+<div><h1>지피쨩</h1><small>GP-chan<span> · <span id="outfit">재킷</span></span></small></div></header>
+<aside aria-label="모델과 동작 설정">
+<nav id="wardrobe" aria-label="의상" aria-keyshortcuts="J"><button id="jacket" title="재킷 입기 · J">재킷</button>
+  <button id="halter" title="홀터넥만 입기 · J">홀터넥</button></nav>
+<div id="finish" class="option" title="재질 표현 전환 · M"><span>재질</span><kbd>M</kbd>
+<nav aria-label="재질 표현"><button id="studio" aria-keyshortcuts="M">스튜디오</button>
+  <button id="classic" aria-keyshortcuts="M">클래식</button></nav></div>
+<div id="lighting" class="option" title="조명 전환 · L"><span>조명</span><kbd>L</kbd>
+<nav aria-label="조명" aria-keyshortcuts="L">
+<button id="day" title="낮 조명 · L" aria-label="낮"><span>낮</span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+<button id="sunset" title="노을 조명 · L" aria-label="노을"><span>노을</span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 16h20M7 20h10M6 16a6 6 0 1 1 12 0M12 3v3M4 7l2 2m12 0 2-2"/></svg></button>
+<button id="night" title="밤 조명 · L" aria-label="밤"><span>밤</span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.8 14A9 9 0 1 1 10 3.2 8 8 0 0 0 20.8 14Z"/></svg></button>
+</nav></div>
+<nav id="motion" aria-label="동작"><button id="Run">달리기</button>
+  <button id="Walk">걷기</button>
+  <button id="Idle">대기</button>
+  <button id="static">포즈</button>
+  <button id="Sequence" title="출발부터 달리기, 방향 전환, 정지까지 이어지는 12초 동작">연속 동작</button></nav>
+<div id="timeline">
+  <nav id="paces" aria-label="다른 걸음걸이"><button id="Sprint" title="보폭을 넓혀 빠르게 달립니다. 한 주기는 0.5초입니다.">전력 질주</button>
+  <button id="Stroll" title="여유롭게 걷습니다. 한 주기는 1.2초입니다.">산책</button></nav>
+
+  <label>재생 위치<output for="Phase" aria-live="off"></output><input id="Phase" type="range" aria-label="재생 위치" min="0" max="1000" value="0"></label>
+  <div id="transport"><button id="play" title="재생 또는 일시 정지 · 스페이스바" aria-keyshortcuts="Space">일시 정지</button><label id="rate"><input title="재생 속도" aria-label="재생 속도" id="Speed" type="range" min="25" max="200" step="25" value="100"><output for="Speed"></output></label></div>
+
+  <label>포즈 강도<output for="Pose" aria-live="off"></output><input id="Pose" type="range" aria-label="포즈 강도" min="0" max="100" value="0"></label>
+</div>
+<div id="course">
+  <label>회전 반경<output for="Turn" aria-live="off"></output><input id="Turn" type="range" aria-label="회전 반경" title="두 번 클릭하면 다시 직진합니다." min="-100" max="100" value="0"></label></div>
+<article aria-label="표정과 시선">
+  <label>눈 감기<output for="Blink" aria-live="off"></output><input id="Blink" type="range" aria-label="눈 감기" min="0" max="100" value="0"></label>
+  <label>미소<output for="Smile" aria-live="off"></output><input id="Smile" type="range" aria-label="미소" min="0" max="100" value="0"></label>
+
+  <label><span>좌우<span class="gazeLabel"> 시선</span></span><output for="GazeX" aria-live="off"></output><input id="GazeX" type="range" aria-label="좌우 시선" title="좌우 시선" min="-100" max="100" value="0"></label>
+
+  <label><span>상하<span class="gazeLabel"> 시선</span></span><output for="GazeY" aria-live="off"></output><input id="GazeY" type="range" aria-label="상하 시선" title="상하 시선" min="-100" max="100" value="0"></label>
+</article>
+<div id="natural"><label title="걷거나 쉴 때 눈을 깜박이고 미소를 지으며 시선을 옮깁니다."><input type="checkbox" id="autoBlink" checked>자동 표정</label>
+<button id="rose" title="장밋빛 아이섀도 전환 · R" aria-label="장밋빛 아이섀도" aria-keyshortcuts="R">로즈 섀도</button>
+<select id="Mood" aria-label="표정">
+  <option value="Natural">자연스럽게</option>
+  <option value="Focused">집중</option>
+  <option value="Curious">호기심</option>
+  <option value="Soft smile">옅은 미소</option>
+  <option value="Half smile">왼쪽 미소</option>
+  <option value="Half right">오른쪽 미소</option>
+  <option value="Speaking">말하기</option>
+  <option value="Wink left">왼쪽 윙크</option>
+  <option value="Wink right">오른쪽 윙크</option>
+</select></div>
+<section id="camera" aria-label="카메라">
+  <nav aria-label="시점"><button id="front">정면</button>
+  <button id="quarter">사선</button>
+  <button id="side">측면</button>
+  <button id="rear">후면</button></nav>
+  <nav aria-label="화면 설정"><button id="body">전신</button>
+  <button id="head">얼굴</button>
+  <button id="clay" title="색을 없애고 입체적인 형태만 보기 · C" aria-keyshortcuts="C">클레이</button>
+  <button id="reset" title="동작과 화면 설정을 처음 상태로 되돌리기">초기화</button></nav>
+</section>
+<section id="quality" aria-label="모델 정밀도"><button id="near" title="가까이에서 보는 정밀한 모델">정밀</button>
+  <button id="far" title="멀리서 보는 간소화된 모델">간소화</button></section>
+<div id="corrective"><label title="어깨와 골반, 허벅지의 형태를 자세에 맞게 보정합니다."><input id="response" type="checkbox" checked>자세 보정</label>
+<select id="detail" aria-label="확대할 부위" title="선택한 부위를 확대해 움직임을 따라갑니다.">
+
+  <option value="">부위 확대…</option>
+  <option value="coat">재킷</option>
+  <option value="hood">후드</option>
+  <option value="collar">쇄골</option>
+  <option value="blade">견갑골</option>
+  <option value="arm">겨드랑이</option>
+  <option value="fold">겨드랑이 뒤쪽</option>
+  <option value="swing">팔 흔들기</option>
+  <option value="elbow">팔꿈치</option>
+  <option value="hip">골반 옆쪽</option>
+  <option value="seat">엉덩이</option>
+  <option value="thigh">허벅지</option>
+  <option value="knee">무릎</option>
+  <option value="knees">양쪽 무릎</option>
+  <option value="calf">종아리</option>
+  <option value="boots">양쪽 부츠</option>
+</select></div>
+<span id="count"></span>
+</aside>
+<footer>왼쪽 드래그로 회전 · 오른쪽 드래그로 이동 · <span>휠로 확대 및 축소 · </span>스페이스바로 재생 및 일시 정지<button id="portrait" title="스튜디오 재질에서 얼굴 조명 켜기 및 끄기 · P" aria-label="얼굴 조명" aria-keyshortcuts="P">P · 얼굴 조명</button></footer>
+<div id="status" role="status">지피쨩을 불러오는 중…</div>
+<!--
+{{license}}-->
+<script id="assets" type="application/json">{{assets}}</script>
+<script>{{player}}</script>
+</body>
+</html>
