@@ -4,6 +4,8 @@
 
 [![지피쨩의 얼굴, 재킷을 입은 전신, 노을 아래에서 달리는 모습](docs/GP-chan.jpg)](characters/gptchan/README.md)
 
+[뷰어 화면](#뷰어-화면) · [대기 동작 영상](#대기-동작) · [시작하기](#시작하기)
+
 ## 캐릭터
 
 | 캐릭터 | ID | 디자인 시트 | 3D 모델 |
@@ -27,6 +29,33 @@ npm run build
 ```
 
 기본 캐릭터인 지피쨩의 뷰어가 저장소 최상위에 `GP-chan.html`로 만들어집니다. 뷰어에는 선택한 캐릭터의 모델과 텍스처가 들어갑니다. 생성한 HTML은 Git에서 제외합니다.
+
+## 뷰어 화면
+
+지피쨩의 의상과 조명, 동작을 바꿔 가며 촬영했습니다. 이미지를 누르면 원본 크기로 볼 수 있습니다.
+
+| 옅은 미소 · 얼굴 확대 | 재킷 뒷면 · 후드 확대 |
+| :---: | :---: |
+| [![낮 조명에서 옅은 미소를 짓는 지피쨩과 표정 조절 패널](docs/gp-chan/viewer-face.jpg)](docs/gp-chan/viewer-face.jpg) | [![재킷의 후드와 등판 로고를 뒤에서 본 모습](docs/gp-chan/viewer-hood.jpg)](docs/gp-chan/viewer-hood.jpg) |
+| **밤 · 홀터넥 차림으로 전력 질주** | **노을 · 재킷을 입고 달리기** |
+| [![밤 조명에서 홀터넥 차림으로 전력 질주하는 지피쨩](docs/gp-chan/viewer-sprint.jpg)](docs/gp-chan/viewer-sprint.jpg) | [![노을을 배경으로 재킷을 입고 달리는 지피쨩의 옆모습](docs/gp-chan/viewer-run.jpg)](docs/gp-chan/viewer-run.jpg) |
+
+<details>
+<summary>모바일 뷰어 화면 보기</summary>
+
+| 얼굴 확대 | 달리기 | 대기 |
+| :---: | :---: | :---: |
+| [![모바일 뷰어에서 얼굴을 확대한 모습과 하단 표정 조절 패널](docs/gp-chan/mobile-face.jpg)](docs/gp-chan/mobile-face.jpg) | [![모바일 뷰어에서 노을을 배경으로 달리는 모습](docs/gp-chan/mobile-run.jpg)](docs/gp-chan/mobile-run.jpg) | [![모바일 뷰어에서 밤 조명으로 본 대기 자세](docs/gp-chan/mobile-idle.jpg)](docs/gp-chan/mobile-idle.jpg) |
+
+</details>
+
+## 대기 동작
+
+왼쪽은 낮 조명에서 본 얼굴, 오른쪽은 노을 아래의 전신입니다. 두 화면에서 같은 순간의 표정과 몸짓을 나란히 볼 수 있습니다.
+
+[![지피쨩의 대기 동작을 두 시점에서 담은 3초 반복 미리보기](docs/gp-chan/idle.webp)](docs/gp-chan/idle.mp4)
+
+[대기 동작 전체 영상 내려받기](https://raw.githubusercontent.com/papegoja/ai-chan-3d-kr/main/docs/gp-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
 
 ## 캐릭터별 작업
 
