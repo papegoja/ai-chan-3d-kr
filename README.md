@@ -1,10 +1,12 @@
 # ai-chan-3d-kr
 
-[한국 AI 캐릭터 시트](https://github.com/nonunsaram/ai-chan-sheets-kr)에 담긴 캐릭터를 3D로 옮기는 비공식 팬 프로젝트입니다. 지금은 **지피쨩**의 재킷과 홀터넥 차림을 비교하고, 표정과 동작을 바꿔 가며 살펴볼 수 있습니다.
+[한국 AI 캐릭터 시트](https://github.com/nonunsaram/ai-chan-sheets-kr)에 담긴 캐릭터를 3D로 옮기는 비공식 팬 프로젝트입니다. **지피쨩**과 **제미나이쨩**의 표정과 동작을 바꿔 가며 여러 각도에서 살펴볼 수 있습니다.
 
 [![지피쨩의 얼굴, 재킷을 입은 전신, 노을 아래에서 달리는 모습](docs/GP-chan.jpg)](characters/gptchan/README.md)
 
-[뷰어 화면](#뷰어-화면) · [대기 동작 영상](#대기-동작) · [시작하기](#시작하기)
+[![제미나이쨩의 얼굴, 블라우스와 주름치마 차림의 전신, 노을 아래에서 달리는 모습](docs/Gemini-chan.jpg)](characters/geminichan/README.md)
+
+[시작하기](#시작하기) · [뷰어 화면](#뷰어-화면) · [지피쨩 영상](#지피쨩-대기-동작) · [제미나이쨩 영상](#제미나이쨩-대기-동작)
 
 ## 캐릭터
 
@@ -12,27 +14,30 @@
 | --- | --- | --- | --- |
 | 지피쨩 · GP-chan | `gptchan` | [원안](https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters/gptchan/original) | [뷰어 사용법](characters/gptchan/README.md) · [GLB](GP-chan.glb) · [Blender](GP-chan.blend) |
 | 클로드쨩 · Claude-chan | `claudechan` | [원안](https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters/claudechan/original) | 시트만 있음 |
-| 제미나이쨩 · Gemini-chan | `geminichan` | [원안](https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters/geminichan/original) | 시트만 있음 |
+| 제미나이쨩 · Gemini-chan | `geminichan` | [원안](https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters/geminichan/original) | [뷰어 사용법](characters/geminichan/README.md) · [GLB](Gemini-chan.glb) · [Blender](Gemini-chan.blend) |
 | 그록쨩 · Grok-chan | `grokchan` | [원안](https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters/grokchan/original) · [수정안](https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters/grokchan/revision) | 시트만 있음 |
 
 캐릭터 ID는 원본 시트의 폴더명과 같습니다. 지피쨩의 원본 표기는 GPT-chan이며, 3D 파일명에는 GP-chan을 사용합니다.
 
 ## 시작하기
 
-**`GP-chan.html`이 있다면** 파일을 두 번 클릭해 WebGL 2를 지원하는 브라우저에서 여세요. 이 파일 하나로 오프라인에서 실행할 수 있습니다. 마우스 왼쪽 버튼으로 드래그하면 시점이 회전하고, 오른쪽 버튼으로 드래그하면 화면이 이동합니다.
+**`GP-chan.html`이나 `Gemini-chan.html`이 있다면** 원하는 파일을 두 번 클릭해 WebGL 2를 지원하는 브라우저에서 여세요. 이 파일 하나로 오프라인에서 실행할 수 있습니다. 마우스 왼쪽 버튼으로 드래그하면 시점이 회전하고, 오른쪽 버튼으로 드래그하면 화면이 이동합니다.
 
 **저장소를 처음 복제했다면** Node.js 22 이상과 npm을 설치하고 저장소 최상위 폴더에서 실행하세요.
 
 ```sh
 npm ci
-npm run build
+npm run build -- gptchan
+npm run build -- geminichan
 ```
 
-기본 캐릭터인 지피쨩의 뷰어가 저장소 최상위에 `GP-chan.html`로 만들어집니다. 뷰어에는 선택한 캐릭터의 모델과 텍스처가 들어갑니다. 생성한 HTML은 Git에서 제외합니다.
+원하는 캐릭터의 빌드 명령만 실행해도 됩니다. 저장소 최상위에 지피쨩은 `GP-chan.html`, 제미나이쨩은 `Gemini-chan.html`로 만들어집니다. 뷰어에는 선택한 캐릭터의 모델과 텍스처가 들어갑니다. 생성한 HTML은 Git에서 제외합니다.
 
 ## 뷰어 화면
 
-지피쨩의 의상과 조명, 동작을 바꿔 가며 촬영했습니다. 이미지를 누르면 원본 크기로 볼 수 있습니다.
+이미지를 누르면 원본 크기로 볼 수 있습니다. 각 갤러리 아래에서 모바일 화면도 펼쳐 볼 수 있습니다.
+
+### 지피쨩
 
 | 옅은 미소 · 얼굴 확대 | 재킷 뒷면 · 후드 확대 |
 | :---: | :---: |
@@ -41,7 +46,7 @@ npm run build
 | [![밤 조명에서 홀터넥 차림으로 전력 질주하는 지피쨩](docs/gp-chan/viewer-sprint.jpg)](docs/gp-chan/viewer-sprint.jpg) | [![노을을 배경으로 재킷을 입고 달리는 지피쨩의 옆모습](docs/gp-chan/viewer-run.jpg)](docs/gp-chan/viewer-run.jpg) |
 
 <details>
-<summary>모바일 뷰어 화면 보기</summary>
+<summary>지피쨩 모바일 뷰어 화면 보기</summary>
 
 | 얼굴 확대 | 달리기 | 대기 |
 | :---: | :---: | :---: |
@@ -49,13 +54,38 @@ npm run build
 
 </details>
 
+### 제미나이쨩
+
+| 낮 · 얼굴과 표정 | 밤 · 눈동자 확대 |
+| :---: | :---: |
+| [![낮 조명에서 미소 짓는 제미나이쨩의 얼굴과 양 갈래 머리](docs/gemini-chan/viewer-face.jpg)](docs/gemini-chan/viewer-face.jpg) | [![밤 조명에서 정면으로 본 푸른 눈동자와 금빛 별](docs/gemini-chan/viewer-eyes.jpg)](docs/gemini-chan/viewer-eyes.jpg) |
+| **블라우스 · 리본과 멜빵** | **노을 · 전력 질주** |
+| [![흰 블라우스 위의 청록색 리본과 멜빵에 달린 별 장식](docs/gemini-chan/viewer-ribbon.jpg)](docs/gemini-chan/viewer-ribbon.jpg) | [![노을을 배경으로 전력 질주하는 제미나이쨩의 옆모습](docs/gemini-chan/viewer-sprint.jpg)](docs/gemini-chan/viewer-sprint.jpg) |
+
+<details>
+<summary>제미나이쨩 모바일 뷰어 화면 보기</summary>
+
+| 얼굴 확대 | 달리기 | 대기 |
+| :---: | :---: | :---: |
+| [![모바일에서 본 제미나이쨩의 얼굴과 하단 표정 조절 패널](docs/gemini-chan/mobile-face.jpg)](docs/gemini-chan/mobile-face.jpg) | [![노을 아래에서 달리는 제미나이쨩의 옆모습과 재생 위치 조절 막대](docs/gemini-chan/mobile-run.jpg)](docs/gemini-chan/mobile-run.jpg) | [![밤 조명에서 대기 중인 제미나이쨩과 모바일 동작 선택 화면](docs/gemini-chan/mobile-idle.jpg)](docs/gemini-chan/mobile-idle.jpg) |
+
+</details>
+
 ## 대기 동작
 
-왼쪽은 낮 조명에서 본 얼굴, 오른쪽은 노을 아래의 전신입니다. 두 화면에서 같은 순간의 표정과 몸짓을 나란히 볼 수 있습니다.
+왼쪽은 낮 조명에서 본 얼굴, 오른쪽은 노을 아래의 전신입니다. 미리보기는 3초마다 반복되며, 아래 링크에서 12초 분량의 영상을 내려받을 수 있습니다.
+
+### 지피쨩 대기 동작
 
 [![지피쨩의 대기 동작을 두 시점에서 담은 3초 반복 미리보기](docs/gp-chan/idle.webp)](docs/gp-chan/idle.mp4)
 
-[대기 동작 전체 영상 내려받기](https://raw.githubusercontent.com/papegoja/ai-chan-3d-kr/main/docs/gp-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
+[지피쨩 대기 동작 영상 내려받기](https://raw.githubusercontent.com/papegoja/ai-chan-3d-kr/main/docs/gp-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
+
+### 제미나이쨩 대기 동작
+
+[![제미나이쨩의 대기 동작을 낮과 노을 조명으로 나란히 담은 3초 반복 미리보기](docs/gemini-chan/idle.webp)](docs/gemini-chan/idle.mp4)
+
+[제미나이쨩 대기 동작 영상 내려받기](https://raw.githubusercontent.com/papegoja/ai-chan-3d-kr/main/docs/gemini-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
 
 ## 캐릭터별 작업
 
@@ -66,10 +96,14 @@ npm run build
 | `npm run model -- gptchan` | Python과 NumPy로 두 정밀도의 GLB를 `build/`에 만듭니다. |
 | `npm run build -- gptchan --from-build` | 새 GLB를 사용해 `build/GP-chan.html`을 만듭니다. |
 | `npm run blend -- gptchan` | Blender로 `build/GP-chan.blend`를 만듭니다. |
+| `npm run build -- geminichan` | 저장소의 배포용 모델로 제미나이쨩 뷰어를 만듭니다. |
+| `npm run model -- geminichan` | `GP-chan.glb`의 뼈대와 표정 데이터를 바탕으로 `build/Gemini-chan.glb`를 만듭니다. |
+| `npm run build -- geminichan --from-build` | 새 GLB를 사용해 `build/Gemini-chan.html`을 만듭니다. |
+| `npm run blend -- geminichan` | Blender로 `build/Gemini-chan.blend`를 만듭니다. |
 | `npm test` | 캐릭터 선택과 등록된 모델을 검사합니다. |
-| `npm run test:viewer -- gptchan` | 최상위 폴더의 뷰어를 Chromium에서 오프라인으로 검사합니다. `--from-build`를 덧붙이면 `build/`의 뷰어를 검사합니다. |
+| `npm run test:viewer -- gptchan` 또는 `npm run test:viewer -- geminichan` | 최상위 폴더의 뷰어를 Chromium에서 오프라인으로 검사합니다. `--from-build`를 덧붙이면 `build/`의 뷰어를 검사합니다. |
 
-캐릭터 ID를 생략하면 지피쨩을 선택합니다. 시트만 있는 캐릭터를 지정하면 해당 시트의 링크를 알려 주고 작업을 중단합니다. 자세한 빌드 환경과 단축키는 [지피쨩 안내](characters/gptchan/README.md)를 참고하세요.
+캐릭터 ID를 생략하면 지피쨩을 선택합니다. 시트만 있는 캐릭터를 지정하면 해당 시트의 링크를 알려 주고 작업을 중단합니다. 자세한 빌드 환경과 단축키는 [지피쨩 안내](characters/gptchan/README.md)와 [제미나이쨩 안내](characters/geminichan/README.md)를 참고하세요.
 
 ## 새 캐릭터 추가하기
 

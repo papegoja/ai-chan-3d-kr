@@ -3,18 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>지피쨩 · GP-chan 3D 뷰어</title>
+<title>{{name}} · {{brand}} 3D 뷰어</title>
 <style>
-{{styles}}</style>
+{{styles}}{{theme}}</style>
 <script>if(new URLSearchParams(location.search).has('proof'))document.documentElement.className='proof'</script>
 </head>
 <body>
-<canvas aria-label="지피쨩 3D 모델. 마우스 왼쪽 버튼으로 드래그하면 시점이 회전하고 오른쪽 버튼으로 드래그하면 화면이 이동합니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 오므려 확대하거나 축소하세요."></canvas>
-<header><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#075fea" stroke-linejoin="round" stroke-width="4"><path d="M17 4 3 34H37Z"/><path d="M19 17 14 28H26Z" fill="#075fea" stroke="none"/></svg>
-<div><h1>지피쨩</h1><small>GP-chan<span> · <span id="outfit">재킷</span></span></small></div></header>
+<canvas aria-label="{{name}} 3D 모델. 마우스 왼쪽 버튼으로 드래그하면 시점이 회전하고 오른쪽 버튼으로 드래그하면 화면이 이동합니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 오므려 확대하거나 축소하세요."></canvas>
+<header>{{logo}}
+<div><h1>{{name}}</h1><small>{{brand}}{{outfit}}</small></div></header>
 <aside aria-label="모델과 동작 설정">
-<nav id="wardrobe" aria-label="의상" aria-keyshortcuts="J"><button id="jacket" title="재킷 입기 · J">재킷</button>
-  <button id="halter" title="홀터넥만 입기 · J">홀터넥</button></nav>
+{{wardrobe}}
 <div id="finish" class="option" title="재질 표현 전환 · M"><span>재질</span><kbd>M</kbd>
 <nav aria-label="재질 표현"><button id="studio" aria-keyshortcuts="M">스튜디오</button>
   <button id="classic" aria-keyshortcuts="M">클래식</button></nav></div>
@@ -71,14 +70,12 @@
   <button id="clay" title="색을 없애고 입체적인 형태만 보기 · C" aria-keyshortcuts="C">클레이</button>
   <button id="reset" title="동작과 화면 설정을 처음 상태로 되돌리기">초기화</button></nav>
 </section>
-<section id="quality" aria-label="모델 정밀도"><button id="near" title="가까이에서 보는 정밀한 모델">정밀</button>
-  <button id="far" title="멀리서 보는 간소화된 모델">간소화</button></section>
+{{quality}}
 <div id="corrective"><label title="어깨와 골반, 허벅지의 형태를 자세에 맞게 보정합니다."><input id="response" type="checkbox" checked>자세 보정</label>
 <select id="detail" aria-label="확대할 부위" title="선택한 부위를 확대해 움직임을 따라갑니다.">
 
   <option value="">부위 확대…</option>
-  <option value="coat">재킷</option>
-  <option value="hood">후드</option>
+  {{garment}}
   <option value="collar">쇄골</option>
   <option value="blade">견갑골</option>
   <option value="arm">겨드랑이</option>
@@ -91,12 +88,12 @@
   <option value="knee">무릎</option>
   <option value="knees">양쪽 무릎</option>
   <option value="calf">종아리</option>
-  <option value="boots">양쪽 부츠</option>
+  <option value="boots">{{footwear}}</option>
 </select></div>
 <span id="count"></span>
 </aside>
 <footer>왼쪽 드래그로 회전 · 오른쪽 드래그로 이동 · <span>휠로 확대 및 축소 · </span>스페이스바로 재생 및 일시 정지<button id="portrait" title="스튜디오 재질에서 얼굴 조명 켜기 및 끄기 · P" aria-label="얼굴 조명" aria-keyshortcuts="P">P · 얼굴 조명</button></footer>
-<div id="status" role="status">지피쨩을 불러오는 중…</div>
+<div id="status" role="status">{{name}}을 불러오는 중…</div>
 <!--
 {{license}}-->
 <script id="assets" type="application/json">{{assets}}</script>

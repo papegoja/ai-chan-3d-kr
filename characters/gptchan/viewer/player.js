@@ -2,17 +2,18 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {studio} from './light.js'
 import {setRoseShadow} from './makeup.js'
-import {drape} from './drape.js'
 import {poseGuides} from './pose-guides.mjs'
 import {flexWeights} from './knee.mjs'
 import {acting} from './acting.js'
 
-preview().catch(e=>{
-  document.querySelector('#status').textContent='지피쨩을 불러오지 못했습니다. 브라우저에서 WebGL 2를 사용할 수 있는지 확인해 주세요.'
-  console.error(e)
-})
+export function start(options){
+  return preview(options).catch(e=>{
+    document.querySelector('#status').textContent=document.querySelector('h1').textContent+'을 불러오지 못했습니다. 브라우저에서 WebGL 2를 사용할 수 있는지 확인해 주세요.'
+    console.error(e)
+  })
+}
 
-async function preview(){
+async function preview({drape, garment, dressMaterial}){
   const $=q=>document.querySelector(q),canvas=$('canvas')
   const root=new T.Group(),hair=new T.Group()
   hair.name='hair'
@@ -20,7 +21,9 @@ async function preview(){
   const assets=JSON.parse($('#assets').textContent)
   $('#assets').remove()
   const rigs=[]
-  const hasJacket=assets[0].jacket,initialOutfit=hasJacket?'jacket':'halter'
+  const {jacket:hasJacket,headView={width:345,height:362,offset:-18}}=assets[0]
+  const initialOutfit=hasJacket?'jacket':assets[0].outfit
+  const hasLevels=assets.length>1
   let outfit=initialOutfit
   // Local XYZ rotations in degrees. Keep both stance shapes at rest.
   const gesture={
@@ -92,7 +95,9 @@ async function preview(){
     // Sample the exported outsole in ankle space, including its toe weights.
     // Blending two poses by joint alone can stretch one heel through the floor.
     const contact=['Left','Right'].map(side=>{
-      const sole=meshes.find(m=>m.name.startsWith('Boot__rubber')&&m.userData.sourceGroup.endsWith(side[0]))
+      const sole=meshes.find(m=>m.userData.sole===side) ??
+        meshes.find(m=>m.name.startsWith('Boot__rubber')&&m.userData.sourceGroup.endsWith(side[0]))
+      if(!sole)throw Error('발바닥 접지용 메시가 없습니다. '+side)
       const {position,skinIndex,skinWeight}=sole.geometry.attributes
       const foot=bones.get(side+'Foot').bone,toe=bones.get(side+'Toes').bone
       const hinge=toe.position,origin=foot.getWorldPosition(new T.Vector3()).multiplyScalar(scale)
@@ -126,7 +131,8 @@ async function preview(){
     const animated=new Set(morphs.values())
     const expressions=meshes.filter(m=>m.morphTargetDictionary&&!animated.has(m))
     const wardrobe=meshes.filter(m=>m.userData.wardrobe)
-    rigs.push({contact,scene,locks,meshes,bones,morphs,expressions,wardrobe,triangles,halterTriangles,scale,speeds,clips,skull,neutral,pads,toDrawing})
+    const refit=garment?.(bones)
+    rigs.push({refit,contact,scene,locks,meshes,bones,morphs,expressions,wardrobe,triangles,halterTriangles,scale,speeds,clips,skull,neutral,pads,toDrawing})
   }
   const gaze={value:new T.Vector2()}
   const {draw,setFinish,setJacket,setPortraitLight}=studio(canvas,root,{post,portrait,proof})
@@ -164,10 +170,18 @@ async function preview(){
   setRose(initialRose)
   for(const {meshes,scale,toDrawing,scene} of rigs)for(const [m,group] of new Map(meshes.map(o=>[o.material,o.userData.sourceGroup?.split('/')[1]]))){
     const headMesh=group==='face'||group==='hair'
+    // A reshaped face can retain its pre-fit bind coordinates for the
+    // painted masks. The eye travel and skinning still use the live mesh.
+    const bindPortrait=group==='face'&&scene.userData.portraitBind
+    const origin=bindPortrait?'_portrait':'position'
+    if(bindPortrait){
+      m.vertexShader='attribute vec3 _portrait;\n'+m.vertexShader
+        .replace('float x=abs(position.x)*1000.,y=position.y*1000.;','float x=abs(_portrait.x)*1000.,y=_portrait.y*1000.;')
+    }
     // Evaluate painted nose and eyelid shadows in the pre-lift coordinates.
     const lift=group==='face'&&scene.userData.faceLiftMm
     const undo=lift?`
-      float lifted=1000.*position.y;
+      float lifted=1000.*${origin}.y;
       float original=lifted;
       for(int j=0;j<4;j++){
         original=lifted${lift.map(([a,b,d])=>`-${d.toFixed(6)}*smoothstep(${a}.,${b}.,original)`).join('')};
@@ -179,7 +193,7 @@ async function preview(){
       #include <skinbase_vertex>
       #include <skinnormal_vertex>
       #include <skinning_vertex>
-      rest=position*${1/scale};
+      rest=${origin}*${1/scale};
       ${undo}
       ${headMesh?'rest=(toDrawing*vec4(rest,1.)).xyz;':''}
     `)
@@ -208,11 +222,13 @@ async function preview(){
         st=uv-vec2(8.75,-6.4)*gaze*follow/size;
       `)
     }
+    dressMaterial?.(m)
   }
   const {clamp,smoothstep,lerp,degToRad:rad}=T.MathUtils
   // Follow the underlying joints, so changing the deformation does not
   // shift the camera. All coordinates use the player's drawing scale.
   const details={
+    ...assets[0].details,
     ...(hasJacket?{
       coat:{a:'RightUpperArm',b:'LeftUpperArm',t:.5,yaw:25,pitch:2,span:680,height:697,drop:178},
       hood:{a:'RightShoulder',b:'LeftShoulder',t:.5,yaw:151,pitch:16,span:550,height:393,drop:74,lamp:146}
@@ -275,11 +291,12 @@ async function preview(){
     const lean=power*(run?5.2:-1.9)
     for(const [id,f] of [['Spine',.7],['Chest',.3],['Neck',-.45],['Head',-.33]])
       bone(id).rotateX(rad(lean*f))
-    if(run)bone('BackBobTip').rotateX(rad(lean))
+    if(hasJacket&&run)bone('BackBobTip').rotateX(rad(lean))
     for(const [side,s] of [['Left',1],['Right',-1]]){
       const trail=s*Math.cos(a+(run?.95:.20))
       bone(side+'Shoulder').rotateX(rad(power*((run?4.2:-6.5)*trail-(run?3.7:-1))))
       bone(side+'Hand').rotateX(rad(power*(run?-3.1:3.5*s*Math.sin(a-.24))))
+      if(!hasJacket)continue
       if(run){
         // Flare the left panel as the thigh carrier sweeps under it.
         const rise=((1-s*Math.sin(a))*.5)**2
@@ -465,8 +482,12 @@ async function preview(){
     const active=$('#autoBlink').checked&&(!proof||timedExpression)
     const exhale=1-Math.cos(2*Math.PI*t/2.2)
     const breath=active?weights.Run*(.19+.086*exhale)+interest*.19*stay(6.12,6.83,.48):0
-    const getFace=name=>acting(name,lerp(lid,1,auto*blink),smile,interest,weights.Run,glance,warmth,
-      {x,y,time:t,breath,part:partLips,round:roundLips})
+    const naturalSmile=$('#autoBlink').checked&&rigs[model].scene.userData.grin
+    const getFace=name=>{
+      const lift=name==='Natural'&&naturalSmile?lerp(smile,1,.68):smile
+      return acting(name,lerp(lid,1,auto*blink),lift,interest,weights.Run,glance,warmth,
+        {x,y,time:t,breath,part:partLips,round:roundLips})
+    }
     const face=getFace($('#Mood').value)
     if(expressionStart||moodWeight<1){
       const from=expressionStart?.face??getFace('Natural')
@@ -575,6 +596,7 @@ async function preview(){
     for(const [name,side] of [['Left',1],['Right',-1]]){
       const open=-.64*bank*smoothstep(side*turn,0,.32)
       bone(name+'UpperArm').quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,open))
+      if(!hasJacket)continue
       // The inside panel rolls with the sleeve. Share some of the
       // extra opening with its separate fold just below the shoulder.
       rig.bones.get(name+'Armhole')?.bone.quaternion.premultiply(
@@ -587,7 +609,7 @@ async function preview(){
         bone(name+'Hem').rotateX(rad(-4*Math.sin(Math.PI*bridge.u)**2))
     }
     // Clear the storm flap with the cobalt ends during steering and push-off.
-    rig.bones.get('BackBobTip')?.bone.rotateX(rad(weights.Run*(2.65+3.5*power)*turn*turn+1.85*Math.max(0,impulse)))
+    if(hasJacket)rig.bones.get('BackBobTip')?.bone.rotateX(rad(weights.Run*(2.65+3.5*power)*turn*turn+1.85*Math.max(0,impulse)))
     if(!k&&!targets)return
     const point=b=>b.getWorldPosition(new T.Vector3())
     const rotation=b=>b.getWorldQuaternion(new T.Quaternion())
@@ -692,7 +714,10 @@ async function preview(){
       if(!bridge)rig.bones.get('Hips').bone.position.y+=(height-support(rig))*rig.scale
     }
     bendPath(rig,power>0&&power<1?paceTargets(rig):bridge&&blend.length>1?transferTargets(rig,samples):null)
-    if(proof&&window.fitPose)drape(rig,window.fitPose)
+    // A settled clip carries its baked cloth. Blends, turns and gestures
+    // need the cloth fitted to the leg angles after the contact solver.
+    if(turn||blend.length>1||weights.Pose||(power>0&&power<1))rig.refit?.()
+    if(proof&&window.fitPose)drape?.(rig,window.fitPose)
     poseGuides(n=>rig.bones.get(n).bone.quaternion,$('#response').checked)
     if(!$('#response').checked)for(const mesh of rig.morphs.values()){
       if(mesh.material.uniforms.mode.value===24)mesh.morphTargetInfluences.fill(0)
@@ -716,12 +741,12 @@ async function preview(){
     $('#portrait').setAttribute('aria-pressed',String(portraitLight))
     if(roseButton)roseButton.setAttribute('aria-pressed',String(rose))
     const current=rigs[model]
-    $('#count').textContent='삼각형 '+(outfit==='jacket'?current.triangles:current.halterTriangles).toLocaleString('ko-KR')+'개'
+    $('#count').textContent='삼각형 '+(outfit==='halter'?current.halterTriangles:current.triangles).toLocaleString('ko-KR')+'개'
     if(hasJacket){
       $('#outfit').textContent=$('#'+outfit).textContent
       for(const button of $('#wardrobe').children)button.setAttribute('aria-pressed',String(button.id===outfit))
     }
-    for(const [id,flag] of Object.entries({head,clay,body:!head&&!detail.value,near:!model,far:!!model,Sprint:profile==='Sprint',Stroll:profile==='Stroll',Run:!profile&&clip==='Run',Walk:!profile&&clip==='Walk',Idle:clip==='Idle',static:fixed,Sequence:clip==='Sequence',
+    for(const [id,flag] of Object.entries({head,clay,body:!head&&!detail.value,...(hasLevels?{near:!model,far:!!model}:{}),Sprint:profile==='Sprint',Stroll:profile==='Stroll',Run:!profile&&clip==='Run',Walk:!profile&&clip==='Walk',Idle:clip==='Idle',static:fixed,Sequence:clip==='Sequence',
       ...Object.fromEntries(Object.entries(yawPresets).map(([id,a])=>[id,yaw===a]))}))
       $('#'+id).setAttribute('aria-pressed',String(flag))
     for(const id of ['Pose','Blink','Smile','GazeX','GazeY'])readout(id,$('#'+id).value+(id.startsWith('Gaze')?'':'%'))
@@ -783,8 +808,8 @@ async function preview(){
         span=Math.max((550+150*rise)*h/availH,width*h/availW)*zoom
       }else span=Math.max((focus.height??focus.span)*h/availH,focus.span*h/availW)*zoom
     }else{
-      framingPoint.set(head?portrait.x:0,head?portrait.y-18:1495-focusY,head?portrait.z+18:0)
-      span=Math.max((head?362:1720)*h/availH,(head?345:760+560*weights.Run+270*weights.Walk)*h/availW)*zoom
+      framingPoint.set(head?portrait.x:0,head?portrait.y+headView.offset:1495-focusY,head?portrait.z+18:0)
+      span=Math.max((head?headView.height:1720)*h/availH,(head?headView.width:760+560*weights.Run+270*weights.Walk)*h/availW)*zoom
     }
     const offset=dx+(w-availW)*span/(2*h),ratio=proof?devicePixelRatio:Math.min(2048/Math.max(w,h),Math.max(devicePixelRatio,1.25))
     // Keep the same side light when switching between clay and colour.
@@ -812,10 +837,10 @@ async function preview(){
       useLight(preset)
       useFinish(materialFinish)
       setRose(roseTint)
-      outfit=hasJacket&&layer==='jacket'?'jacket':'halter'
+      outfit=hasJacket&&layer==='halter'?'halter':initialOutfit
       detail.value=focus;clay=surface;$('#response').checked=correctives
       profile=pace?name:'';power=Number(!!pace)
-      focusY=framing;model=level;clip=pace?.base??name;phase=t;yaw=a;pitch=b;head=close;zoom=k
+      focusY=framing;model=hasLevels?level:0;clip=pace?.base??name;phase=t;yaw=a;pitch=b;head=close;zoom=k
       weights=target(clip);bridge=null;impulse=0
       turn=lead=clamp(curve,-1,1)
       idle=steps=t
@@ -842,7 +867,7 @@ async function preview(){
         rig.bones.get(id).bone.getWorldPosition(new T.Vector3()).multiplyScalar(rig.scale).toArray())
       const duration=clip==='Sequence'?length:pace?.duration??rig.clips[clip]?.duration??0
       const speed=pace?spacing(rig)*pace.marks/duration:rig.speeds[clip]??0
-      const shape=rig.morphs.get("지피쨩/body/Body")
+      const shape=[...rig.morphs.values()].find(m=>m.userData.sourceGroup.endsWith('/body/Body'))
       let boots
       if(bootMarkers){
         const v=new T.Vector3()
@@ -912,8 +937,10 @@ async function preview(){
   if(hasJacket)for(const button of $('#wardrobe').children){
     button.onclick=()=>{outfit=button.id;refresh()}
   }
-  $('#near').onclick=()=>{model=0;refresh()}
-  $('#far').onclick=()=>{model=1;refresh()}
+  if(hasLevels){
+    $('#near').onclick=()=>{model=0;refresh()}
+    $('#far').onclick=()=>{model=1;refresh()}
+  }
   $('#Sequence').onclick=()=>select('Sequence')
   for(const name of ['Run','Sprint','Stroll'])$('#'+name).onclick=()=>select(name)
   $('#Walk').onclick=()=>select('Walk')

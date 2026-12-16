@@ -817,7 +817,8 @@ export function studio(canvas,root,motion){
       tex?.updateMatrix()
       const uniforms={sun,finishGP,portraitGP,jacketGP,collarGP,portraitLight,lidClosure,clay:porcelainStudy,night,sunset,projector,fringeProjection,fringeMap,dye:u(m.color),shadowMapGP:u(map.depthTexture),mode:u(surfaceMode(m)),barrette:u(m.name.startsWith('Barrette')),
         roseShadow:u(0),pigmentMap:u(tex),uvMat:u(tex?.matrix),opacity:u(m.opacity),cut:u(m.alphaTest||.005)}
-      cache.set(m,new T.ShaderMaterial({uniforms,defines:{...(/^Ink • (Lashes|Liner)/.test(m.name)?{LASH_GP:1}:{}),...(tex?{MAP_GP:1}:{}),...(m.userData.fittedFace?{FITTED_FACE:1}:{})},vertexShader:vert,fragmentShader:frag,vertexColors:m.vertexColors,
+      // Keep per-character finish metadata available to the material hook.
+      cache.set(m,new T.ShaderMaterial({uniforms,userData:m.userData,defines:{...(/^Ink • (Lashes|Liner)/.test(m.name)?{LASH_GP:1}:{}),...(tex?{MAP_GP:1}:{}),...(m.userData.fittedFace?{FITTED_FACE:1}:{})},vertexShader:vert,fragmentShader:frag,vertexColors:m.vertexColors,
         stencilWrite:true,stencilRef:m.userData.kind==='hair'?1:0,stencilZPass:T.ReplaceStencilOp,
         transparent:uniforms.mode.value===18||m.transparent,depthWrite:uniforms.mode.value!==18&&m.depthWrite,side:m.side,polygonOffset:m.polygonOffset,polygonOffsetUnits:m.polygonOffsetUnits,polygonOffsetFactor:m.polygonOffsetFactor}))
     }
