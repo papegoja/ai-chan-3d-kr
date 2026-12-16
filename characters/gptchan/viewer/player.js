@@ -13,7 +13,7 @@ export function start(options){
   })
 }
 
-async function preview({drape, garment, dressMaterial}){
+async function preview({drape, garment, dressMaterial, accessories}){
   const $=q=>document.querySelector(q),canvas=$('canvas')
   const root=new T.Group(),hair=new T.Group()
   hair.name='hair'
@@ -132,7 +132,8 @@ async function preview({drape, garment, dressMaterial}){
     const expressions=meshes.filter(m=>m.morphTargetDictionary&&!animated.has(m))
     const wardrobe=meshes.filter(m=>m.userData.wardrobe)
     const refit=garment?.(bones)
-    rigs.push({refit,contact,scene,locks,meshes,bones,morphs,expressions,wardrobe,triangles,halterTriangles,scale,speeds,clips,skull,neutral,pads,toDrawing})
+    const props=accessories?.(meshes,bones,refresh)
+    rigs.push({props,refit,contact,scene,locks,meshes,bones,morphs,expressions,wardrobe,triangles,halterTriangles,scale,speeds,clips,skull,neutral,pads,toDrawing})
   }
   const gaze={value:new T.Vector2()}
   const {draw,setFinish,setJacket,setPortraitLight}=studio(canvas,root,{post,portrait,proof})
@@ -722,6 +723,7 @@ async function preview({drape, garment, dressMaterial}){
     if(!$('#response').checked)for(const mesh of rig.morphs.values()){
       if(mesh.material.uniforms.mode.value===24)mesh.morphTargetInfluences.fill(0)
     }
+    rig.props?.grip()
     support(rig)
   }
   let timedExpression=false
@@ -769,6 +771,7 @@ async function preview({drape, garment, dressMaterial}){
     }
     const pose=value('Pose'),{face,x,y}=expression(now)
     gaze.value.set(x,y)
+    rig.props?.update(face)
     const signature=[outfit,window.fitPose,$('#response').checked,model,clip,power,impulse,travel,steps,idle,pose,...Object.values(face),turn,lead,...Object.values(weights)].join('/')
     if(signature!==last){
       version++;last=signature
@@ -972,6 +975,7 @@ async function preview({drape, garment, dressMaterial}){
     refresh()
   }
   $('#reset').onclick=()=>{
+    rigs[model].props?.reset()
     expressionStart=null;moodWeight=1
     portraitLight=initialPortrait
     useFinish(initialFinish)

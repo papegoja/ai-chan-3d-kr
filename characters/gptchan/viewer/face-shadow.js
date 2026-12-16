@@ -275,10 +275,13 @@ vec3 clearEye(vec3 base){
     float lower=smoothstep(.02,.69,p.y-.19*p.x*p.x);
     float limbus=smoothstep(.78,.978,r);
     float transmission=lower*(1.-limbus);
-    // A soft dark pupil with the original angular outline and an inner
+    // A slim dark pupil with softly tapered ends and an inner
     // blue reflection below it. Keep the upper stroma quiet at a distance.
-    vec2 d=core/vec2(8.65,13.4);
-    float rho=mix(length(d),abs(d.x)+abs(d.y),.56);
+    #ifndef IRIS_PUPIL
+      #define IRIS_PUPIL vec3(5.62,13.4,.18)
+    #endif
+    vec2 d=core/IRIS_PUPIL.xy;
+    float rho=mix(length(d),abs(d.x)+abs(d.y),IRIS_PUPIL.z);
     float pupil=1.-smoothstep(.84,1.065,rho);
     vec3 stroma=mix(vec3(.039,.064,.223),vec3(.048,.31,.811),smoothstep(-.31,.31,p.y));
     stroma=mix(stroma,vec3(.330,.695,.982),lower);

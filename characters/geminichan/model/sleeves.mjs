@@ -2,6 +2,7 @@
 // panel above and gathers inside a turned cuff below. Draft dimensions in mm.
 import {BufferGeometry,Float32BufferAttribute,Color} from 'three'
 
+import {lowerRows,capRows,sculptSleeve} from './folds.mjs'
 import {armhole,sleeveSegments as armSegments,tailoring} from './blouse.mjs'
 
 const tau=2*Math.PI
@@ -77,13 +78,21 @@ function piece(ctx,sign,label,hex,weights,roughness=.8,metalness=0){
       }
     }
   }
-  function finish(){
+  function finish(shape){
     const geo=new BufferGeometry()
     geo.setAttribute('position',new Float32BufferAttribute(points,3))
     geo.setAttribute('color',new Float32BufferAttribute(colors,3))
     geo.setIndex(indices)
+    // Keep deformation weights on the original cut. Raised ridges and
+    // deep pleats should travel with the same elbow and shoulder rows.
+    let binding=weights
+    if(shape){
+      const rest=geo.attributes.position.clone()
+      binding=(x,y,z,i)=>weights(rest.getX(i),rest.getY(i),rest.getZ(i),i)
+      shape(geo,sign)
+    }
     geo.computeVertexNormals()
-    ctx.add((sign>0?'Left ':'Right ')+label,geo,hex,weights,{roughness,metalness,extras:{piece:'sleeve'}})
+    ctx.add((sign>0?'Left ':'Right ')+label,geo,hex,binding,{roughness,metalness,extras:{piece:'sleeve'}})
   }
   return {rowSurface,finish}
 }
@@ -96,7 +105,10 @@ function sleeveSurface(y,a){
   let tension=0
   function crease(d,width,depth){
     const sink=bell(d/width)
-    tension+=sink*depth
+    // Concentrate the painted half-tone on the compressed side of a
+    // fold. The turned edge catches light just before the cloth opens.
+    const k=d/width
+    tension+=depth*(sink+.96*bell((k+.29)/.62)-.51*bell((k-1.03)/.57))
     relief+=depth*(.48*bell((d-width*1.45)/(width*1.15))-sink)
   }
   // A shallow bias fold dies out towards the side seams. A full
@@ -108,17 +120,16 @@ function sleeveSurface(y,a){
   const tuck=ramp(-.18,.80,u)*ramp(-.49,.30,v)
   crease(y-1083+24*v,11,2.45*tuck)
   crease(y-1012-28*u,22,1.75*ramp(.25,1,-v))
-  // A few broad gathers turn into the cuff. Leave the cloth above
-  // them free to hang from the elbow without a transverse ridge.
+  // Tension along the stitch line of the cuff.
   if(y<1000){
     const open=ramp(889,961,y),gather=ramp(890,910,y)*ramp(995,942,y)
     function pleat(angle,flare,rise,length,depth){
       const q=a-angle-flare*open
       const d=Math.atan2(sin(q),cos(q))
-      crease(d,.175+.108*open,depth*gather*bell((y-rise)/length))
+      crease(d,.175+.108*open,depth*.42*gather*bell((y-rise)/length))
     }
-    pleat(.32,-.23,925,31,4.2)
-    pleat(1.36,-.38,924,31,6.5)
+    pleat(.32,-.23,925,31,3.45)
+    pleat(1.36,-.38,924,31,4.2)
     pleat(2.29,.26,917,21,4.3)
     pleat(3.53,-.13,922,32,4.4)
     pleat(4.38,-.28,917,22,4.8)
@@ -128,7 +139,12 @@ function sleeveSurface(y,a){
   const slope=.24*ramp(1090,945,y)
   const dz=(rz+d)*v
   const dx=(rx+d)*u
-  const shade=Math.min(.85,.055*tension+.28*ramp(919,890,y)+.14*ramp(-.5,-1,u))
+  // A broad diagonal pull from the wrist into the elbow. Vary its
+  // width as it opens and leave the elbow joint clear of a painted band.
+  const bias=y-994-57*u+11*sin(2*a)
+  const fall=bell(bias/(10+9*v*v))-.47*bell((bias-18)/13)
+  const shade=Math.max(0,Math.min(1,.039*tension+.36*ramp(919,890,y)+.14*ramp(-.5,-1,u)
+    +.21*fall*v*v*ramp(910,961,y)+.27*bell((y-1090+31*u)/10)*ramp(.07,.88,v)))
   return [cx+dx,y+slope*(dx+.4*dz),cz+dz,1-.227*shade,1-.396*shade,1-.295*shade]
 }
 
@@ -144,12 +160,15 @@ function cuffs(ctx,sign){
     [19.5,-.28],[20,-1],[20,-10],[16,-13],[-19,-3],[-20,-1]]
   cuff.rowSurface(hem.length-1,48,(v,u)=>{
     const k=Math.round(v*(hem.length-1)),[y,r]=hem[k]
-    const shade=k>=8&&k<11 ? .9 : k>=6 ? .32 : k<=1 ? .17 : 0
+    const shade=k>=8&&k<11 ? .9 : k>=6 ? .42 : k<=1 ? .23 :
+      .24*bell((y-19)/3.5)+.20*bell((tau*u-tau+.25)/.11)
     return [...cuffSurface(y,tau*u,r),1-.25*shade,1-.36*shade,1-.27*shade]
   })
   cuff.rowSurface(8,12,(v,u)=>{
     const corner=ramp(.25,0,v)+ramp(.75,1,v)
-    return cuffSurface(39*v-19.5,-1.04+(.77-.07*corner)*u,.65)
+    const y=39*v-19.5,a=-1.04+(.77-.07*corner)*u
+    const occlusion=.36*bell((a+.55)/.18)*bell((y+1)/7)+.19*v**8+.14*u**8
+    return [...cuffSurface(y,a,.65),1-.32*occlusion,1-.47*occlusion,1-.37*occlusion]
   },false)
   cuff.finish()
   const stitches=piece(ctx,sign,'cuff stitches','#c2aeb6',bone)
@@ -201,8 +220,72 @@ function cuffs(ctx,sign){
 
 // The crown is longer on the outside than in the axilla. Loft each
 // meridian into the actual opening, retaining the elbow cut below it.
-const lowerRows=67,capRows=44,freeRows=8
-function setIn(ctx,sign){
+const freeRows=8
+// Join the straight draft to the crown on a common tangent. Follow each
+// meridian in physical height as its row spacing shortens under the arm.
+function easeJoin(p){
+  const N=armSegments
+  for(let i=0;i<N;i++){
+    const lo=(lowerRows-5)*N+i,hi=(lowerRows+6)*N+i
+    const span=p.getY(hi)-p.getY(lo)
+    for(const axis of [0,2]){
+      const at=j=>p.getComponent(j,axis)
+      const slope=j=>span*(at(j+N)-at(j-N))/(p.getY(j+N)-p.getY(j-N))
+      const m=slope(lo),n=slope(hi)
+      for(let j=lo+N;j<hi;j+=N){
+        const t=(p.getY(j)-p.getY(lo))/span,q=1-t
+        p.setComponent(j,axis,at(lo)*q*q*(1+2*t)+at(hi)*t*t*(1+2*q)+t*q*(q*m-t*n))
+      }
+    }
+  }
+}
+
+// Radial gathers are measured on the unbent cloth, in mm. A fold has a
+// deep valley, one narrow return and a broad, soft shoulder on its far side.
+function drape(geo,sign){
+  const {position:p,color:c}=geo.attributes
+  easeJoin(p)
+  for(let i=0;i<p.count-armSegments;i++){
+    const row=Math.floor(i/armSegments),seam=lowerRows+capRows-row
+    const a=tau*(i%armSegments)/armSegments,u=cos(a),v=sin(a)
+    const y=row<=lowerRows?878+272*row/lowerRows:p.getY(i)*1000
+    let offset=0,shade=0
+    function fold(k,depth){
+      const hollow=bell(k),ridge=bell((k-1.37)/1.18)
+      offset+=depth*(.62*ridge+.21*bell((k+1.6)/1.3)-hollow)
+      shade+=depth*(.052*hollow-.019*ridge)
+    }
+    // A fold may wander across the texture seam on the outer arm.
+    const arc=angle=>Math.atan2(sin(a-angle),cos(a-angle))
+    // A few pulls radiate out of the set-in seam. The longest is on
+    // the inside, leaving the outer arm quiet for the embroidered badge.
+    const cap=ramp(1082,1194,y)*ramp(1,9,seam)*ramp(-.65,-.22,u)
+    fold(arc(1.61+.0046*(1300-y)+sign*.06)/.196,4.6*cap*bell((y-1240)/69))
+    fold(arc(4.45-.0054*(1302-y)-sign*.045)/.18,4.2*cap*bell((y-1245)/74))
+    fold(arc(.84-.004*(1280-y))/.15,2.9*cap*bell((y-1306)/43))
+    fold(arc(5.58+.003*(1288-y))/.17,3.5*cap*bell((y-1301)/51))
+
+    // A long outside fold runs down and away from the shoulder. Pull
+    // it behind the badge so its front stays legible through a swing.
+    const bias=arc(-.54-.0038*(1290-y)+sign*.065)
+    fold(bias/.205,3.6*cap*bell((y-1212)/92))
+    fold(arc(.26+.003*(1322-y))/.16,2.25*cap*ramp(1269,1303,y))
+    fold(arc(.84-.0064*(1200-y)-sign*.11)/.20,3.0*cap*bell((y-1187)/62))
+
+    // Draw the lower lip outward on either side of the point of tension.
+    offset+=bell((y-918)/13)*(.9+.6*sin(3*a+sign*.21))
+    const free=ramp(891,905,y)*ramp(0,5,seam)
+    const d=free*offset*.00062
+    p.setXYZ(i,p.getX(i)+sign*u*d,p.getY(i)+.24*ramp(1090,945,y)*(u+.4*v)*d,p.getZ(i)+v*d)
+    const tint=.45*free*shade
+    const dye=(value,scale)=>Math.min(1,Math.max(.18,value-scale*tint))
+    c.setXYZ(i,dye(c.getX(i),.28),dye(c.getY(i),.43),dye(c.getZ(i),.34))
+  }
+}
+
+// Return the draped sleeve to the caller before adding any cuffs.
+// Claude's longer cut needs an additional fitting before the fine folds.
+export function sleevePanel(ctx,sign,sculpt){
   const bend=elbow(sign)
   const weight=(x,y,z,i)=>{
     const row=Math.floor(i/armSegments)
@@ -243,19 +326,24 @@ function setIn(ctx,sign){
       +ramp(.16,.70,t)*(1.85*roll-3.35*pull))
     const rise=ramp(0,.94,t)*ramp(0,1,u)
     const relief=folds+1.10*lip*crown*ramp(0,.032,q)
-    const shade=.35*bell(q/.028)+.08*bell(q/.075)+.15*d*pull
-      +.27*ramp(.0,-.92,u)*t
+    const peak=bell((a-1.68-.41*q)/.135)+bell((a-4.53+.48*q)/.16)
+    const shade=Math.max(0,.54*bell(q/.026)+.15*bell(q/.064)-.085*lip*crown
+      +d*(.38*pull-.11*roll+.34*peak*bell((t-.49)/.33))
+      +.36*ramp(.0,-.92,u)*t)
     const fade=t*t*(3-2*t)
     return [X+relief*u*(1-rise),Y+relief*rise,Z+relief*v,
       red+fade*(1-red)-.33*shade,green+fade*(1-green)-.47*shade,
       blue+fade*(1-blue)-.35*shade]
   })
-  arm.finish()
+  arm.finish(geo=>{
+    drape(geo,sign)
+    if(sculpt)sculpt(geo.attributes.position,armSegments,sign)
+  })
 }
 
 export function sleeves(ctx){
   for(const sign of [1,-1]){
-    setIn(ctx,sign)
+    sleevePanel(ctx,sign,sculptSleeve)
     cuffs(ctx,sign)
   }
 }

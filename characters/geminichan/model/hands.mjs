@@ -144,7 +144,7 @@ export function hands(ctx){
       if(n.name==='Nacre • nail plate'){
         nacre(ctx,n)
         ctx.keep.add(n)
-        n.extras={sourceGroup:'제미나이쨩/hands/'+side+' nails'}
+        n.extras={sourceGroup:ctx.label+'/hands/'+side+' nails'}
         continue
       }
       const a=ctx.prim(n).attributes
@@ -191,6 +191,6 @@ export function hands(ctx){
     p.indices=ctx.store(new Uint16Array(triangles),'SCALAR',false,34963)
     ctx.keep.add(fingers)
     ctx.glb.meshes[fingers.mesh].name=fingers.name=side+' hand'
-    fingers.extras={sourceGroup:'제미나이쨩/hands/'+side+' hand'}
+    fingers.extras={sourceGroup:ctx.label+'/hands/'+side+' hand'}
   }
 }

@@ -22,6 +22,19 @@ export function pleat(angle,right,left) {
   return new Quaternion().setFromAxisAngle(new Vector3(1,0,0),pitch)
     .multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),flare))
 }
+// Standing thighs stay inside the walking cut's dead zone. Let the hem
+// trail the weight shift by about a tenth of a second instead. Take the
+// velocity across the loop boundary too (last key repeats the first).
+function idleDrape(times,hips){
+  const frames=times.length-1,dt=times[frames]/frames
+  const lag=.10,drop=.18
+  return Array.from(times,(_,i)=>{
+    const prev=3*((i+frames-1)%frames),next=3*((i+1)%frames)
+    const slope=axis=>(hips[next+axis]-hips[prev+axis])*lag/(2*dt*drop)
+    return new Quaternion().setFromAxisAngle(new Vector3(1,0,0),slope(2))
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),-slope(0)))
+  })
+}
 export function animateSkirt(ctx){
   const {nodes,rig,store,data,glb}=ctx
   // Preserve the exposed leg contours. Only the hidden front under the
@@ -61,16 +74,21 @@ export function animateSkirt(ctx){
     }
   }
   for(const a of glb.animations){
-    function track(name){
-      const c=a.channels.find(c=>c.target.node===bone(name)&&c.target.path==='rotation')
+    function track(name,path='rotation'){
+      const c=a.channels.find(c=>c.target.node===bone(name)&&c.target.path===path)
       const {input,output}=a.samplers[c.sampler]
-      return {input,rot:data(output)}
+      return {input,values:data(output)}
     }
-    const {input,rot:right}=track('RightUpperLeg'),{rot:left}=track('LeftUpperLeg')
+    const {input,values:right}=track('RightUpperLeg'),{values:left}=track('LeftUpperLeg')
+    const sway=a.name==='Idle'?idleDrape(data(input),track('Hips','translation').values):null
     const flex=(q,i)=>-2*Math.atan2(q[i],q[i+3])
     for(const {index,angle} of pleats){
       const keys=new Float32Array(right.length)
-      for(let i=0;i<keys.length;i+=4)pleat(angle,flex(right,i),flex(left,i)).toArray(keys,i)
+      for(let i=0;i<keys.length;i+=4){
+        const q=pleat(angle,flex(right,i),flex(left,i))
+        if(sway)q.premultiply(sway[i/4])
+        q.toArray(keys,i)
+      }
       const sampler=a.samplers.push({input,output:store(keys,'VEC4'),interpolation:'LINEAR'})-1
       a.channels.push({target:{node:index,path:'rotation'},sampler})
     }

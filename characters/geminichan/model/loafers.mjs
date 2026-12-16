@@ -298,7 +298,7 @@ function jewels(brass,enamel){
 function shin(x,y,z){
   return .38*smooth(83,123,y)+.08*smooth(23,39,z)*smooth(101,124,y)
 }
-function stocking(ctx,sign,side,body){
+function stocking(ctx,sign,side,body,dye=0x614c4c){
   const p=ctx.attr(body,'POSITION'), n=ctx.attr(body,'NORMAL')
   const ids=[]
   for(let i=0;i<p.count;i++)if(p.getY(i)<.146&&p.getX(i)*sign>0)ids.push(i)
@@ -322,7 +322,7 @@ function stocking(ctx,sign,side,body){
     const w=lerp(1,shin(outer.x,outer.y,z),smooth(0,1,t))
     weights.push({[side+'LowerLeg']:w,[side+'Foot']:1-w})
     return point
-  },(u,v)=>color(0x614c4c).multiplyScalar(1-.54*smooth(.58,.91,v)),true,true)
+  },(u,v)=>color(dye).multiplyScalar(1-.54*smooth(.58,.91,v)),true,true)
   const geo=sock.geometry(sign)
   // Match the body exactly at the shared rim, including its smoothed normals.
   ids.forEach((id,i)=>{
@@ -357,3 +357,5 @@ export function loafers(ctx){
     add('enamel',enamel,.24,.04)
   }
 }
+
+export { spline, group, floor, mid, shin, stocking, throat, topline }

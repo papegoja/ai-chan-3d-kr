@@ -1,4 +1,4 @@
-"""Build the editable Gemini-chan scene from its animated GLB in Blender 5.2."""
+"""Build an editable character scene from an animated GLB in Blender 5.2."""
 import json
 import struct
 import sys
@@ -9,8 +9,10 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+settings = json.loads(sys.argv[-2])
 source = Path(sys.argv[-1])
-dest = Path.cwd() / 'Gemini-chan.blend'
+title = source.stem
+dest = Path.cwd() / (title + '.blend')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
@@ -30,6 +32,18 @@ def import_model():
             attrs = primitive['attributes']
             if 'COLOR_0' in attrs:
                 attrs['_PAINT'] = attrs['COLOR_0']
+    # The public GLB masks optional props for viewers without a wardrobe UI.
+    # This import copy uses object visibility, so expose the authored pigment.
+    for item in doc['nodes']:
+        if not item.get('extras', {}).get('accessory') or 'mesh' not in item:
+            continue
+        for part in doc['meshes'][item['mesh']]['primitives']:
+            mat = doc['materials'][part['material']]
+            rgba = mat.get('pbrMetallicRoughness', {}).get('baseColorFactor')
+            if mat.get('alphaMode') == 'MASK' and rgba and rgba[3] == 0:
+                rgba[3] = 1.
+                mat.pop('alphaMode')
+                mat.pop('alphaCutoff', None)
     header = json.dumps(doc, separators=(',', ':')).encode()
     header += b' ' * (-len(header) % 4)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -37,6 +51,7 @@ def import_model():
         size = 20 + len(header) + len(glb) - offset
         path.write_bytes(glb[:8] + struct.pack('<II', size, len(header)) + b'JSON' + header + glb[offset:])
         bpy.ops.import_scene.gltf(filepath=str(path), merge_vertices=False, disable_bone_shape=True)
+    return len(doc['skins'][0]['joints'])
 
 
 def restore_paint(mesh):
@@ -60,25 +75,64 @@ def restore_paint(mesh):
     layers.render_color_index = 0
 
 
-import_model()
-scene.name = 'Gemini-chan'
+joint_count = import_model()
+scene.name = title
 rig, = [o for o in scene.objects if o.type == 'ARMATURE']
-rig.name = 'Gemini-chan • Rig'
-rig.data.name = 'Gemini-chan'
+rig.name = title + ' • Rig'
+rig.data.name = title
 rig.show_in_front = True
 rig.data.display_type = 'STICK'
-pleats = rig.data.collections.new('Pleats')
-for bone in rig.data.bones:
-    if bone.name.startswith('Pleat'):
-        for group in list(bone.collections):
-            group.unassign(bone)
-        pleats.assign(bone)
-        bone.color.palette = 'THEME04'
+for prefix, label, palette in [('Pleat', 'Pleats', 'THEME04'), ('Hair', 'Hair', 'THEME03')]:
+    bones = [b for b in rig.data.bones if b.name.startswith(prefix)]
+    if bones:
+        collection = rig.data.collections.new(label)
+        for bone in bones:
+            for group in list(bone.collections):
+                group.unassign(bone)
+            collection.assign(bone)
+            bone.color.palette = palette
+
+
+def link_property(owner, path, prop, invert=False):
+    driver = owner.driver_add(path).driver
+    var = driver.variables.new()
+    var.name = 'control'
+    var.type = 'SINGLE_PROP'
+    var.targets[0].id = rig
+    var.targets[0].data_path = f'["{prop}"]'
+    if invert:
+        # Simple expressions also work in portable files with scripts disabled.
+        driver.type = 'SCRIPTED'
+        driver.expression = '1 - control'
+    else:
+        driver.type = 'AVERAGE'
+
+
 meshes = [o for o in scene.objects if o.type == 'MESH']
+accessories = sorted({o['accessory'].title() for o in meshes if o.get('accessory')})
 groups = {}
-for label in ('Face', 'Hair', 'Hands', 'Blouse', 'Skirt', 'Tights', 'Loafers'):
+garments = ['Blouse', 'Skirt', 'Tights', 'Loafers']
+if any(obj.name.startswith('Vest •') for obj in meshes):
+    garments.append('Vest')
+for label in ('Face', 'Hair', 'Hands', *garments, *accessories):
     groups[label] = bpy.data.collections.new(label)
     scene.collection.children.link(groups[label])
+for label in accessories:
+    rig[label] = False
+    rig.id_properties_ui(label).update(default=False)
+
+# The BookGrip keys were sculpted in the bind pose. Limit only local finger
+# rotation while holding the book, preserving hand motion and the source keys.
+if 'Book' in accessories:
+    digits = ('LeftThumb', 'LeftIndex', 'LeftMiddle', 'LeftRing', 'LeftLittle')
+    for bone in rig.pose.bones:
+        if bone.name.startswith(digits):
+            hold = bone.constraints.new('LIMIT_ROTATION')
+            hold.name = 'Book grip'
+            hold.owner_space = 'LOCAL'
+            hold.use_limit_x = hold.use_limit_y = hold.use_limit_z = True
+            link_property(hold, 'influence', 'Book')
+
 for obj in meshes:
     restore_paint(obj.data)
     if obj.active_material.get('kind') == 'stocking' and obj.data.shape_keys:
@@ -86,10 +140,16 @@ for obj in meshes:
     group = obj.get('sourceGroup', '').partition('/')[2].partition('/')[0].title()
     if obj.name.startswith('Smile •'):
         group = 'Face'
-    if obj.name.startswith(('Clips •', 'Ribbon • twin')):
+    if obj.name.startswith(('Clips •', 'Ribbon • twin', 'Ribbon • aubergine', 'Flower •', 'Pins •')):
         group = 'Hair'
+    if obj.name.startswith('Vest •'):
+        group = 'Vest'
     if obj.name.startswith(('Skirt / ', 'Tights', 'Loafers / ')):
         group = obj.name.split(' / ')[0]
+    if obj.get('accessory'):
+        group = obj['accessory'].title()
+        for path in ('hide_viewport', 'hide_render'):
+            link_property(obj, path, group, invert=True)
     for old in list(obj.users_collection):
         old.objects.unlink(obj)
     groups.get(group, groups['Blouse']).objects.link(obj)
@@ -103,7 +163,7 @@ for obj in list(scene.objects):
     if obj.type == 'EMPTY' and not obj.children and not obj.animation_data:
         bpy.data.objects.remove(obj, do_unlink=True)
 
-# Keep the skirt bones, skeleton and tights correctives in a single action
+# Keep the bones, tights and sleeve correctives in a single action
 # slot. Copy native curves intact, including the subframes of short clips.
 correctives = set()
 ends = {}
@@ -134,18 +194,16 @@ for obj in meshes:
         continue
     for key in shapes.key_blocks[1:]:
         name = key.name
-        minimum = -1. if name in correctives else 0.
+        minimum = -1. if name in correctives and not name.startswith('SleeveFold') else 0.
         key.slider_min = minimum
+        if name == 'BookGrip' and 'Book' in accessories:
+            link_property(key, 'value', 'Book')
+            continue
         if name not in rig:
             default = 0. if name in correctives else key.value
             rig[name] = default
             rig.id_properties_ui(name).update(min=minimum, max=1., default=default)
-        driver = key.driver_add('value').driver
-        driver.type = 'AVERAGE'
-        var = driver.variables.new()
-        var.type = 'SINGLE_PROP'
-        var.targets[0].id = rig
-        var.targets[0].data_path = f'["{name}"]'
+        link_property(key, 'value', name)
 
 
 def play(name):
@@ -188,10 +246,10 @@ def contour(mat, color):
 # the finishes in close-ups without introducing any external texture files.
 #                  paint, roughness, specular, sheen, coat
 finishes = {
-    'Cotton':     (.51, .77, .12, .17, 0.),
-    'Grosgrain':  (.46, .63, .14, .09, 0.),
-    'Silk':       (.40, .32, .34, .26, 0.),
-    'Twill':      (.46, .69, .14, .14, 0.),
+    'Cotton':     (.48, .75, .16, .16, 0.),
+    'Grosgrain':  (.41, .57, .18, .11, 0.),
+    'Silk':       (.38, .34, .37, .22, 0.),
+    'Twill':      (.43, .67, .18, .13, 0.),
     'Embroidery': (.45, .49, .20, .16, 0.),
     'Pearl':      (.32, .27, .40, .07, .32),
     'Enamel':     (.38, .23, .42, 0., .36),
@@ -199,18 +257,44 @@ finishes = {
 }
 
 
-def cloth_finish(mat):
-    return mat.get('finish')
+# Coarser surface variation in repeats per 40 mm tile. Optical roughness
+# changes gently along the yarn, with a wider range for satin reflections.
+#                grain scale       variation  anisotropy  sheen blur  depth (m)
+cloth = {
+    'Cotton':    ((6., 4., 5.),      .045,     .04,        .85,       .00017),
+    'Grosgrain': ((1.7, 10., 10.),   .062,     .27,        .72,       .00033),
+    'Silk':      ((15., 1.25, 1.25), .079,     .49,        .50,       .00014),
+    'Twill':     ((4., 6., 6.),      .044,     .14,        .79,       .00024),
+}
 
 
-# Pin the grain in bind-space metres. The pieces have different scales and
-# many have no UVs. The coordinates follow skinning and pleat motion.
+def color_map(mat):
+    return next((n for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE'
+                 and n.image and n.image.colorspace_settings.name == 'sRGB'), None)
+
+
+# Keep older, untextured GLBs editable. The original skirt already had a
+# continuous wrap UV. On other old pieces, pin procedural detail to the skin.
+uv_twill = set()
 for obj in meshes:
-    if cloth_finish(obj.active_material) in ('Cotton', 'Grosgrain', 'Silk'):
+    mat = obj.active_material
+    finish = mat.get('finish')
+    if finish not in cloth or color_map(mat):
+        continue
+    if finish == 'Twill' and obj.data.uv_layers:
+        uv_twill.add(mat)
+    else:
         mesh = obj.data
         coords = np.empty(len(mesh.vertices) * 3, np.float32)
         mesh.vertices.foreach_get('co', coords)
         mesh.attributes.new('Cloth position', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', coords)
+
+
+sheen_tints = {
+    'Hair': (1., .66, .35, 1.), 'Silk': (.52, .88, 1., 1.),
+    'Twill': (.20, .25, .50, 1.), 'Grosgrain': (.23, .20, .29, 1.),
+    **settings.get('sheen', {})
+}
 
 
 def fabric(mat, p, finish):
@@ -219,19 +303,82 @@ def fabric(mat, p, finish):
     p.inputs['Roughness'].default_value = rough
     p.inputs['Specular IOR Level'].default_value = spec
     p.inputs['Sheen Weight'].default_value = sheen
-    p.inputs['Sheen Tint'].default_value = {
-        'Twill': (.20, .25, .50, 1.), 'Grosgrain': (.23, .20, .29, 1.),
-        'Silk': (.52, .88, 1., 1.)
-    }.get(finish, (1., .89, .94, 1.))
+    p.inputs['Sheen Tint'].default_value = sheen_tints.get(finish, (1., .89, .94, 1.))
     p.inputs['Coat Weight'].default_value = coat
     p.inputs['Coat Roughness'].default_value = .17
-    if finish not in ('Cotton', 'Grosgrain', 'Silk', 'Twill'):
-        return paint
+    if finish in cloth:
+        textile(mat, p, finish, rough)
+    return paint
 
+
+def textile(mat, p, finish, rough):
     tree = mat.node_tree
     link = tree.links.new
     x, y = p.location
-    if finish == 'Twill':
+    gain, variation, anisotropy, blur, depth = cloth[finish]
+    p.inputs['Sheen Roughness'].default_value = blur
+    image = color_map(mat)
+    if image:
+        # Use the same image and mapping for dye, relief and grain direction.
+        # Skirt and bow coordinates are scaled on import by KHR_texture_transform.
+        image.label = finish + ' weave'
+        uv = image.inputs['Vector']
+        if not uv.is_linked:
+            coord = node(tree, 'TexCoord', image.location.x - 245, image.location.y)
+            link(coord.outputs['UV'], uv)
+        mapping = uv.links[0].from_socket
+        height = image.outputs['Color']
+        # Soften contrast on pale cotton without flattening the bump or
+        # altering the garment's vertex paint and contour.
+        dye = node(tree, 'MixRGB', image.location.x + 290, image.location.y)
+        dye.label = 'Thread contrast'
+        dye.inputs[0].default_value = {'Cotton': .63, 'Twill': .82}.get(finish, 1.)
+        dye.inputs[1].default_value = (1., 1., 1., 1.)
+        for dest in [edge.to_socket for edge in height.links]:
+            link(dye.outputs[0], dest)
+        link(height, dye.inputs[2])
+        p.inputs['Anisotropic'].default_value = anisotropy
+        tangent = node(tree, 'Tangent', x - 235, y - 770)
+        tangent.direction_type = 'UV_MAP'
+        tangent.label = 'Yarn direction'
+        link(tangent.outputs['Tangent'], p.inputs['Tangent'])
+    else:
+        mapping, height, depth = fallback_weave(mat, p, finish)
+        units = (28., 9., 1.) if mat in uv_twill else (25., 25., 25.)
+        gain = tuple(g * u for g, u in zip(gain, units))
+
+    relief = node(tree, 'Bump', x - 235, y - 450)
+    relief.label = 'Thread relief'
+    relief.inputs['Strength'].default_value = .43
+    relief.inputs['Distance'].default_value = depth
+    link(height, relief.inputs['Height'])
+    link(relief.outputs['Normal'], p.inputs['Normal'])
+
+    stretch = node(tree, 'VectorMath', x - 995, y - 1000)
+    stretch.operation = 'MULTIPLY'
+    stretch.label = finish + ' grain'
+    stretch.inputs[1].default_value = gain
+    link(mapping, stretch.inputs[0])
+    nap = node(tree, 'TexNoise', x - 745, y - 1000)
+    nap.label = 'Nap'
+    nap.inputs['Scale'].default_value = 1.
+    nap.inputs['Detail'].default_value = 1.5
+    link(stretch.outputs['Vector'], nap.inputs['Vector'])
+    gloss = node(tree, 'MapRange', x - 490, y - 1000)
+    gloss.label = finish + ' roughness'
+    gloss.inputs['From Min'].default_value = .20
+    gloss.inputs['From Max'].default_value = .80
+    gloss.inputs['To Min'].default_value = rough - variation
+    gloss.inputs['To Max'].default_value = rough + variation
+    link(nap.outputs['Fac'], gloss.inputs['Value'])
+    link(gloss.outputs['Result'], p.inputs['Roughness'])
+
+
+def fallback_weave(mat, p, finish):
+    tree = mat.node_tree
+    link = tree.links.new
+    x, y = p.location
+    if mat in uv_twill:
         # Use the skirt's wrap UV so the bias follows every fold.
         coord = node(tree, 'TexCoord', x - 1180, y - 450)
         mapping = coord.outputs['UV']
@@ -244,7 +391,12 @@ def fabric(mat, p, finish):
     if finish in ('Grosgrain', 'Twill'):
         # Transverse grosgrain ribs and the skirt's diagonal twill wale.
         grain.operation = 'DOT_PRODUCT'
-        grain.inputs[1].default_value = (0., 0., 480.) if finish == 'Grosgrain' else (396., -144., 0.)
+        if finish == 'Grosgrain':
+            grain.inputs[1].default_value = (0., 0., 480.)
+        elif mat in uv_twill:
+            grain.inputs[1].default_value = (396., -144., 0.)
+        else:
+            grain.inputs[1].default_value = (340., 200., 385.)
         tex = node(tree, 'TexWave', x - 725, y - 450)
         tex.bands_direction = 'X'
         tex.inputs['Scale'].default_value = np.pi / 10  # cycles, not radians
@@ -259,11 +411,6 @@ def fabric(mat, p, finish):
         link(grain.outputs['Vector'], tex.inputs['Vector'])
         tint, depth = (.94, .00009) if finish == 'Cotton' else (.96, .00005)
     tex.label = finish + ' grain'
-    relief = node(tree, 'Bump', x - 230, y - 465)
-    relief.inputs['Strength'].default_value = .52
-    relief.inputs['Distance'].default_value = depth
-    link(tex.outputs['Fac'], relief.inputs['Height'])
-    link(relief.outputs['Normal'], p.inputs['Normal'])
     color = p.inputs['Base Color']
     dye = node(tree, 'MixRGB', x - 225, y - 95)
     dye.blend_type = 'MULTIPLY'
@@ -272,13 +419,35 @@ def fabric(mat, p, finish):
     link(color.links[0].from_socket, dye.inputs[1])
     link(tex.outputs['Fac'], dye.inputs[0])
     link(dye.outputs[0], color)
-    return paint
+    return mapping, tex.outputs['Fac'], depth
+
+
+def fold_shadows(mat, color):
+    # The glTF Occlusion input already contains the map strength and
+    # coordinates (shirt and sleeve UV1, skirt UV0). Reuse it for light and paint.
+    if mat.get('finish') not in ('Cotton', 'Twill'):
+        return
+    tree = mat.node_tree
+    occlusion = next((n.inputs['Occlusion'] for n in tree.nodes
+                      if n.type == 'GROUP' and 'Occlusion' in n.inputs), None)
+    if not occlusion or not occlusion.is_linked:
+        return
+    # Leave room for the bump node beside the channel separator.
+    occlusion.links[0].from_node.location.x -= 30
+    shadow = node(tree, 'MixRGB', color.node.location.x - 185, color.node.location.y + 60)
+    shadow.name = shadow.label = 'Fold shadows'
+    shadow.blend_type = 'MULTIPLY'
+    shadow.inputs[0].default_value = 1.
+    tree.links.new(color.links[0].from_socket, shadow.inputs[1])
+    tree.links.new(occlusion.links[0].from_socket, shadow.inputs[2])
+    tree.links.new(shadow.outputs[0], color)
+
 
 # Retain the GLB material graph and mix the paint with the studio lighting.
 for mat in bpy.data.materials:
     tree = mat.node_tree
     for tex in tree.nodes:
-        if tex.type == 'TEX_IMAGE' and tex.image:
+        if tex.type == 'TEX_IMAGE' and tex.image and mat.get('finish') not in cloth:
             tex.image.name = mat.name + ' • Color'
     p = next((n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
     if not p:
@@ -292,11 +461,12 @@ for mat in bpy.data.materials:
         p.inputs['Coat Roughness'].default_value = .17
     if kind == 'hair':
         p.inputs['Sheen Weight'].default_value = .16
-        p.inputs['Sheen Tint'].default_value = (1., .66, .35, 1.)
+        p.inputs['Sheen Tint'].default_value = sheen_tints['Hair']
     color = p.inputs['Base Color']
     contour(mat, color)
-    if finish := cloth_finish(mat):
+    if finish := mat.get('finish'):
         factor = fabric(mat, p, finish)
+    fold_shadows(mat, color)
     paint = node(tree, 'Emission', p.location.x, p.location.y + 230)
     if color.is_linked:
         tree.links.new(color.links[0].from_socket, paint.inputs[0])
@@ -320,7 +490,7 @@ scene.cycles.use_denoising = True
 scene.view_settings.view_transform = 'Standard'
 scene.unit_settings.system = 'METRIC'
 scene.render.resolution_x, scene.render.resolution_y = 1200, 1800
-scene.render.filepath = '//Gemini-chan-preview.png'
+scene.render.filepath = f'//{title}-preview.png'
 scene.world = bpy.data.worlds.new('Daylight')
 studio = bpy.data.collections.new('Studio')
 scene.collection.children.link(studio)
@@ -332,8 +502,9 @@ def backdrop(tree):
     split = node(tree, 'SeparateXYZ', -790, 0)
     ramp = node(tree, 'ValToRGB', -590, 0)
     ramp.color_ramp.interpolation = 'EASE'
-    ramp.color_ramp.elements[0].color = (.85, .86, .99, 1.)
-    ramp.color_ramp.elements[1].color = (.36, .51, .77, 1.)
+    colors = settings.get('backdrop', [(.85, .86, .99, 1.), (.36, .51, .77, 1.)])
+    for stop, color in zip(ramp.color_ramp.elements, colors):
+        stop.color = color
     tree.links.new(uv.outputs['Window'], split.inputs[0])
     tree.links.new(split.outputs['Y'], ramp.inputs[0])
     return ramp.outputs[0]
@@ -387,12 +558,14 @@ for name, pos, height, span in [
         ('Profile', (5., 0., .81), .81, 1.98),
         ('Rear', (0., 5., .81), .81, 1.98),
         ('Portrait', (.41, -2.5, 1.47), 1.425, .89),
-        ('Face', (.16, -2.5, 1.54), 1.5, .45)]:
+        ('Face', (.16, -2.5, 1.54), 1.5, settings.get('faceSpan', .45))]:
     camera = bpy.data.cameras.new(name)
     camera.display_size = .1
     camera.type = 'ORTHO'
     camera.sensor_fit = 'VERTICAL'
     camera.ortho_scale = span
+    if name == 'Face':
+        camera.shift_x, camera.shift_y = settings.get('faceShift', (0., 0.))
     view = aimed(camera, pos, height)
     if name in ('Portrait', 'Face'):
         follow = view.constraints.new('COPY_LOCATION')
@@ -404,15 +577,25 @@ scene.camera = bpy.data.objects['Walk']
 bpy.ops.object.select_all(action='DESELECT')
 bpy.context.view_layer.objects.active = rig
 rig.select_set(True)
-guide = bpy.data.texts.new('Gemini-chan • 사용 안내')
+notes = ''
+if 'Hair' in rig.data.collections:
+    notes += '뒷머리의 움직임은 Hair 컬렉션의 뼈로 조절합니다.\n'
+if accessories:
+    notes += '\n소품\n'
+    if 'Glasses' in accessories:
+        notes += 'Glasses를 켜면 안경을 씁니다.\n'
+    if 'Book' in accessories:
+        notes += 'Book을 켜면 왼손에 책을 듭니다.\n'
+    notes += '소품 설정은 뷰포트와 렌더링에 함께 적용됩니다.\n'
+guide = bpy.data.texts.new(title + ' • 사용 안내')
 guide.use_fake_user = True
-guide.write("""제미나이쨩  ·  Gemini-chan
+guide.write(f"""{settings["name"]}  ·  {title}
 
 뷰포트에 마우스를 놓고 스페이스바로 재생하거나 멈추세요.
 초당 60프레임이며 기본 동작은 걷기입니다.
 
 동작 바꾸기
-Gemini-chan • Rig를 선택하고 Animation 작업 공간의
+{title} • Rig를 선택하고 Animation 작업 공간의
 액션 편집기에서 동작을 바꿀 수 있습니다. 첫 프레임을 0으로 두고
 끝 프레임은 아래 표에 맞추세요. 마지막 키는 첫 자세를 반복합니다.
 
@@ -426,7 +609,7 @@ Smile의 기본값은 {rig["Smile"]:.2f}입니다. 무표정으로 바꾸려면 
 
 치마의 움직임은 Pleats 컬렉션의 뼈에 기록되어 있습니다.
 동작을 편집할 때는 몸의 형태를 보정하는 키와 뼈의 키를 함께 옮기세요.
-
+{notes}
 렌더링
 장면 속성의 카메라 메뉴에서 구도를 고르세요.
 Walk는 전신을 보여 줍니다. Portrait와 Face는 머리의 움직임을 따라가며
@@ -473,6 +656,26 @@ rig = bpy.context.view_layer.objects.active
 assert rig.type == 'ARMATURE' and rig.animation_data.action.name == 'Walk'
 assert not bpy.utils.blend_paths() and not bpy.data.libraries
 assert set(ends) == {'Idle', 'Walk', 'Run', 'Stroll', 'Sprint'}
+assert len(rig.data.bones) == joint_count
+assert rig.data.collections['Pleats'].bones
+for label in accessories:
+    props = bpy.data.collections[label].objects
+    assert props and not rig[label]
+    for obj in props:
+        assert obj.hide_render and obj.hide_viewport
+        nodes = obj.active_material.node_tree.nodes
+        alpha = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED').inputs['Alpha']
+        assert not alpha.is_linked and alpha.default_value == 1.
+    for shown in (True, False):
+        rig[label] = shown
+        rig.update_tag()
+        bpy.context.view_layer.update()
+        assert all(obj.hide_render == obj.hide_viewport == (not shown) for obj in props)
+        if label == 'Book':
+            grips = [s.key_blocks['BookGrip'] for s in bpy.data.shape_keys if 'BookGrip' in s.key_blocks]
+            locks = [c for b in rig.pose.bones for c in b.constraints if c.name == 'Book grip']
+            assert grips and all(g.value == float(shown) for g in grips)
+            assert len(locks) == 15 and all(c.influence == float(shown) for c in locks)
 for name, end in ends.items():
     play(name)
     first = rig.pose.bones['LeftFoot'].head.copy()

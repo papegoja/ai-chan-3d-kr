@@ -45,11 +45,19 @@ const sparkle = /* glsl */`
     glass += (vec3(.124,.15,.20)+sunset*vec3(.076,.018,-.04))*rim*ribbon;
     vec2 mote = (gem-vec2(-15.,15.))/vec2(1.2,1.9);
     glass += vec3(.58,.39,.11)*exp(-dot(mote,mote))*detail;
+    // Cool upper ink, aqua pool, and two sharp glints through the lower half.
+    float pool=smoothstep(-.12,.49,eye.y)*rim;
+    glass=mix(glass,glass*vec3(.76,.98,.87)+vec3(.057,.025,.01),pool);
+    vec2 flake=(vec2(abs(eye.x),eye.y)-vec2(.52,.275))*vec2(8.5,13.);
+    glass+=vec3(.62,.68,.48)*(1.-smoothstep(.68,1.24,length(flake)));
+    // A hard white reflection remains legible inside the dark pupil.
+    float spark=length((gem+vec2(1.6,10.6))/vec2(4.1,4.));
+    glass=mix(glass,vec3(1.),1.-smoothstep(.85,1.22,spark));
     c = mix(c,glass,reveal*(1.-pearl));
 
     // Keep the four-point amber centre legible at portrait distance.
-    vec2 point = abs(gem/vec2(5.75,12.));
-    float starEdge = point.x+point.y+1.8*point.x*point.y;
+    vec2 point = abs(gem/vec2(3.02,6.48));
+    float starEdge = mix(length(point),point.x+point.y,.44);
     float aa = clamp(fwidth(starEdge)*.54,.043,1.);
     float star = 1.-smoothstep(.98-aa,.98+aa,starEdge);
     float glint = 1.-smoothstep(.04,.73,starEdge);
@@ -66,15 +74,6 @@ const lash = /* glsl */`
   float crest = exp(-square((along-37.)/13.))*satin*(1.-.65*cover);
   c += vec3(.136,.077,.046)*crest;
   c += vec3(.018,.016,.049)*wing*satin;
-`
-
-// The enlarged socket closes before the end of the Blink target.
-// Hold the upper ink against the eyelid for the final part of its travel.
-const lidTravel = /* glsl */`
-  float closure = position.x>0.?lidClosure.x:lidClosure.y;
-  float upper = smoothstep(.0001,.005,position.y-transformed.y);
-  float extra = max(0.,closure-.686)/max(.686,closure);
-  transformed = mix(transformed,position,upper*extra);
 `
 
 const sunlight = /* glsl */`
@@ -123,15 +122,18 @@ const silkHose = /* glsl */`
 
 export function dressMaterial(m){
   const mode = m.uniforms.mode.value
-  if (mode===1) m.fragmentShader=m.fragmentShader.replace('float tail=(ax-164.)/65.;',match=>blush+match)
+  if (mode===1) m.fragmentShader=m.fragmentShader
+    .replace('float tail=(ax-164.)/65.;',match=>blush+match)
+    .replace('float tip=.62*', 'plane *= vec2(.61,.60); float tip=.62*')
   if (mode===8) m.fragmentShader=m.fragmentShader.replace('o=hardSurface(o,n,v,lit,edge);',match=>match+patent)
   if (mode===9) m.fragmentShader=m.fragmentShader.replace('legPose.x*thigh*(1.-back))*facing;', match=>match+silkHose)
   if (mode===3) m.fragmentShader=m.fragmentShader.replace('o=silkLight(c,n,v,lit,nl,ndh);',sunlight)
   if (mode===5 && m.defines?.LASH_GP) {
-    m.vertexShader='uniform vec2 lidClosure;\n'+m.vertexShader.replace('float eyeTravel=',match=>lidTravel+match)
     m.fragmentShader=m.fragmentShader.replace('satin*(1.-.6*cover);',match=>match+lash)
   }
   if (mode===4 && m.uniforms.pigmentMap.value) {
+    // Match the upright oval of the pupil in the painted atlas.
+    m.defines.IRIS_PUPIL='vec3(7.05,16.4,.15)'
     // UV span of the iris centre column divided by its new height in metres.
     m.vertexShader=m.vertexShader.replace('float verticalRate=34.4;', 'float verticalRate=22.68;')
     m.fragmentShader=m.fragmentShader.replace('c=vitreous(c);','c=vitreous(c);'+sparkle)

@@ -1,6 +1,8 @@
 // Shape the lower face in drawing space.
 // First fit the cheek and jaw, then raise the facial planes together.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {cheekField,sidePlane} from './cheek.mjs'
 import {eyeShift} from '../viewer/eye-shape.js'
 
 export const eyeLiftMm=6.5
@@ -43,7 +45,30 @@ function lowerJaw(x,y,z){
   return Math.sign(x)*smooth(11,32,Math.abs(x))*smooth(10,45,z)*bell(y-1429.5,12.5)*smooth(1464,1454,y)
 }
 
-export function fitFace({doc,bin},{jawMm=1.8}={}){
+// Set the eye opening and iris together, anchored at the lower rim.
+// A smooth field keeps the eyeball, eyelid, liner and shell coincident.
+function portrait(x,y,z){
+  const a=Math.abs(x),side=Math.sign(x)
+  const front=smooth(43,70,z)
+  const orbit=front*smooth(6,20,a)*smooth(78,56,a)*smooth(1450,1476,y)*smooth(1522,1504,y)
+  const mid=a-38
+  const widen=(2.05+.264*mid*bell(mid,18))*orbit
+  // Keep the inner canthus a little below the outer one. The iris and
+  // white share a single field so gaze changes never expose a gap.
+  const lid=(y-1481.5)*smooth(1474,1481,y)*smooth(1516,1502,y)
+  const open=(.26*(y-1490)-2.8-.9*smooth(36,19,a)-.145*lid)*orbit
+  const brow=1.6*front*smooth(1507,1517,y)*smooth(1542,1524,y)
+  const jaw=1.65*smooth(16,40,a)*smooth(74,49,a)*smooth(4,43,z)*bell(y-1430,17)
+  // Turn the lower rim into the wing just beyond the iris. Keep the
+  // upper edge and the optical centre clear of the return.
+  const u=a+widen+jaw,v=y+open+brow
+  const turn=front*smooth(53.25,60.5,u)*smooth(72,65,u)*smooth(1469,1480,v)*smooth(1494,1479,v)
+  const rise=front*smooth(46.7,55,u)*smooth(67,57,u)*smooth(1468,1477,v)*smooth(1491,1480,v)
+  const mouth=front*bell(y-1438.5,7)*smooth(19,10,a)
+  return [side*(u-2.8*turn-.098*a*mouth),v+1.98*rise]
+}
+
+export function fitFace({doc,bin},{jawMm=1.8,gp=false}={}){
   const scene=doc.scenes[doc.scene??0]
   const scale=scene.extras.drawingUnitsToMeters
   assert(scale>0)
@@ -99,23 +124,30 @@ export function fitFace({doc,bin},{jawMm=1.8}={}){
       // The same spatial field acts on the shell, eye whites, ink and
       // clipped irises. Only the shell enters the jaw region.
       const lash=/^Lashes • (central|high|sweep)\./.test(node.name)
-      function project(x,y,z){
+      function common(x,y,z){
         // Taper the upturned tips of the three lash fans. Their root and
         // the fully closed lashes remain on the underlying ink.
         if(lash&&y>1495)y-=.43*(y-1495)
         return [x+jawMm*lowerJaw(x,y,z),height(y+eyeShift(x,y,z,smooth))]
       }
+      function project(x,y,z){
+        const [u,v]=common(x,y,z)
+        return gp?portrait(u,v,z):[u,v]
+      }
       doc.materials[part.material].extras.fittedFace=true
       const colour=part.attributes.COLOR_0!=null?read(part.attributes.COLOR_0):null
       const targets=(part.targets??[]).map(t=>read(t.POSITION))
+      // Blink and wink share an accessor. Preserve the fitted neutral
+      // deltas, then move each physical endpoint into this portrait once.
+      const unique=gp?[...new Set((part.targets??[]).map(t=>t.POSITION))].map(read):[]
       for(let i=0;i<base.length;i+=3){
         const x=base[i]*1000,y=base[i+1]*1000,z=base[i+2]*1000
-        const [rx,ry]=project(x,y,z)
+        const [rx,ry]=common(x,y,z)
         // Re-fit endpoints rather than scaling the animated deltas.
         for(const target of targets){
           const u=target[i],v=target[i+1],w=target[i+2]
           if(u===0&&v===0&&w===0)continue
-          const [tx,ty]=project(x+u*1000,y+v*1000,z+w*1000)
+          const [tx,ty]=common(x+u*1000,y+v*1000,z+w*1000)
           target[i]=(tx-rx)*.001
           target[i+1]=(ty-ry)*.001
         }
@@ -136,8 +168,43 @@ export function fitFace({doc,bin},{jawMm=1.8}={}){
             colour[i+2]+=(.707-colour[i+2])*tint
           }
         }
-        base[i]=rx*.001
-        base[i+1]=ry*.001
+        const [px,py]=gp?portrait(rx,ry,z):[rx,ry]
+        for(const target of unique){
+          const u=target[i],v=target[i+1],w=target[i+2]
+          if(u===0&&v===0&&w===0)continue
+          const [tx,ty]=portrait(rx+u*1000,ry+v*1000,z+w*1000)
+          target[i]=(tx-px)*.001
+          target[i+1]=(ty-py)*.001
+        }
+        if(gp&&colour){
+          // A small break separates the wing from the lower lash accents.
+          // Fade the tips into warm skin while leaving the roots visible.
+          const end=smooth(39,50,Math.abs(px))
+          let veil=0
+          if(node.name.startsWith('Lid • lower rim')){
+            const lift=(.42+.49*end)*smooth(.48,.31,colour[i+1])
+            colour[i]+=(.936-colour[i])*lift
+            colour[i+1]+=(.468-colour[i+1])*lift
+            colour[i+2]+=(.412-colour[i+2])*lift
+          }
+          if(node.name.startsWith('Liner • return')){
+            const marks=.65*bell(py-1482.7,.64)+.59*bell(py-1485.4,.55)
+            veil=smooth(1490,1486,py)*(.84-marks)
+          }
+          if(node.name.startsWith('Liner • lower'))veil=.58*end
+          if(node.name.startsWith('Lashes • lower')){
+            const root=smooth(1475.7,1478.6,py)
+            veil=.085+.29*(1-root)
+          }
+          if(node.name==='Smile • commissure')veil=.12*smooth(3,7,Math.abs(px))
+          if(veil){
+            colour[i]+=(.96-colour[i])*veil
+            colour[i+1]+=(.585-colour[i+1])*veil
+            colour[i+2]+=(.54-colour[i+2])*veil
+          }
+        }
+        base[i]=px*.001
+        base[i+1]=py*.001
         // Transport the artist normals through the full deformation.
         const [xx,yx]=partial(project(x+step,y,z),project(x-step,y,z))
         const [xy,yy]=partial(project(x,y+step,z),project(x,y-step,z))
@@ -158,5 +225,49 @@ export function fitFace({doc,bin},{jawMm=1.8}={}){
       bounds(NORMAL,normal)
     }
   }
+  if(gp){
+    const a=doc.accessors[doc.meshes[head.mesh].primitives[0].indices],v=doc.bufferViews[a.bufferView]
+    const T=a.componentType===5123?Uint16Array:Uint32Array
+    const fit=cheekField(p,new T(bin.buffer,bin.byteOffset+(v.byteOffset||0)+(a.byteOffset||0),a.count))
+    for(const node of doc.nodes){
+      if(node.mesh==null||node.extras?.sourceGroup?.split('/')[1]!=='face')continue
+      for(const part of doc.meshes[node.mesh].primitives){
+        const ids=[...new Set((part.targets??[]).map(t=>t.POSITION))]
+        const {POSITION,NORMAL}=part.attributes
+        const fields=ids.map(read)
+        fit(read(POSITION),read(NORMAL),fields)
+        if(node===head)sidePlane(read(POSITION),read(NORMAL),fields)
+        for(const id of [POSITION,NORMAL,...ids])bounds(id,read(id))
+      }
+    }
+  }
   return {count,peakMm:peak*scale*1000}
+}
+
+// The other portraits start from the shared fitted rig, before the GP
+// eye and jaw shaping. Rebuild those streams from the tracked source
+// so neither the final eyelid shape nor any blink delta is inherited.
+export function restorePortrait(ctx){
+  const bytes=readFileSync(new URL('./assets/rig.glb',import.meta.url))
+  const end=20+bytes.readUInt32LE(12)
+  const doc=JSON.parse(bytes.subarray(20,end)),bin=bytes.subarray(end+8)
+  fitFace({doc,bin})
+  const byName=new Map(ctx.nodes.map(n=>[n.name,n]))
+  function copy(to,from){
+    const a=doc.accessors[from],v=doc.bufferViews[a.bufferView]
+    const offset=bin.byteOffset+(v.byteOffset||0)+(a.byteOffset||0)
+    const dst=ctx.data(to)
+    assert.equal(dst.length,a.count*3)
+    dst.set(new Float32Array(bin.buffer,offset,dst.length))
+    for(const k of ['min','max'])if(a[k])ctx.glb.accessors[to][k]=a[k]
+  }
+  for(const n of doc.nodes){
+    const group=n.extras?.sourceGroup
+    if(!group?.includes('/face/'))continue
+    const src=doc.meshes[n.mesh].primitives[0],dst=ctx.prim(byName.get(n.name))
+    for(const k of ['POSITION','NORMAL','COLOR_0']){
+      if(src.attributes[k]!=null)copy(dst.attributes[k],src.attributes[k])
+    }
+    src.targets?.forEach((t,i)=>copy(dst.targets[i].POSITION,t.POSITION))
+  }
 }

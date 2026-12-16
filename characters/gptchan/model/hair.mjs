@@ -44,9 +44,14 @@ function shape(x,y,z){
   // the space between the eyes. Keep the ends in front of the eyelashes.
   const cheekTip=ease(1479,1453,Y)*ease(73,40,u)*ease(60,83,Z)
   const fringe=ease(1543,1494,Y)*ease(30,10,u)*ease(86,110,Z)
+  // Leave a narrow opening over the inner brows, draw the central tip
+  // closer to the bridge, and let the side locks turn under the jaw.
+  const bangs=ease(1560,1501,Y)*ease(75,101,Z)
+  const part=bangs*ease(22,36,u)*ease(64,44,u)
+  const frame=ease(1498,1443,Y)*ease(1370,1409,Y)*ease(42,68,u)*ease(103,79,u)*ease(25,77,Z)
   return [
-    X+side*(5.65*dome-7.1*curl+6*cheekTip)+1.7*fringe,
-    Y+15.8*lift+3.4*wispLift-10*cheekTip-14*fringe,
+    X+side*(5.65*dome-7.1*curl+6*cheekTip+3.8*part+3.4*frame)-1.3*fringe,
+    Y+15.8*lift+3.4*wispLift-10*cheekTip-14*fringe+5*part-2.4*frame,
     Z+2*cheekTip-5*fringe
   ]
 }

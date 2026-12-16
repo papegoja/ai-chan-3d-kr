@@ -1,6 +1,8 @@
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {validateBytes} from 'gltf-validator'
 import catalog from '../../catalog.json' with {type:'json'}
+import {fitCheeks} from '../../gptchan/model/cheek.mjs'
+import {restorePortrait} from '../../gptchan/model/face.mjs'
 import {model} from './mesh.mjs'
 import {portrait,tights} from './fit.mjs'
 import {hands} from './hands.mjs'
@@ -11,6 +13,11 @@ import {sleeves} from './sleeves.mjs'
 import {loafers} from './loafers.mjs'
 import {animateSkirt} from './motion.mjs'
 import {proportions} from './proportions.mjs'
+import {shoulders} from './shoulders.mjs'
+import {standingIdle} from './stance.mjs'
+import {animateSleeves} from './elbow.mjs'
+import {contact} from './contact.mjs'
+import {weave} from './weave.mjs'
 import {finishes} from './finishes.mjs'
 import {skirt} from './skirt.mjs'
 
@@ -21,7 +28,9 @@ glb.asset.generator=scene.name='Gemini-chan'
 rig.name='Gemini-chan'
 Object.assign(scene.extras,{design:scene.name,source:catalog.source+'/geminichan/original',outfit:'Blouse',portraitBind:true,grin:true})
 
+restorePortrait(ctx)
 portrait(ctx,hair)
+fitCheeks(ctx)
 smile(ctx)
 blouse(ctx)
 sleeves(ctx)
@@ -29,9 +38,14 @@ hands(ctx)
 loafers(ctx)
 tights(ctx)
 skirt(ctx)
+standingIdle(ctx)
 animateSkirt(ctx)
 proportions(ctx)
+shoulders(ctx)
 finishes(glb)
+animateSleeves(ctx)
+contact(ctx)
+weave(ctx)
 
 // A plain glTF viewer should open on the same expression as the studio.
 for(const n of ctx.keep)if(n.mesh!=null){

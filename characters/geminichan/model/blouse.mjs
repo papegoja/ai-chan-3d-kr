@@ -94,8 +94,13 @@ const sections=[
  [1350,128,-43,52],[1357,110,-38,45],[1363,77,-34,40],
  [1367,48,-32,37],[1369,35,-30,35]
 ]
-const bottomX=54,topX=77
-const frontStrap=y=>mix(bottomX,topX,smooth(1134,1332,y))
+const bottomX=54,topX=77,claspX=63.5,crownX=73.5,web=11.7
+// A straight run from the shoulder with most of the turn into the
+// brass clip concentrated in the bottom third of the webbing.
+const frontStrap=y=>mix(claspX,78,smooth(1120,1260,y))-(78-crownX)*smooth(1260,1332,y)
+// Raise the shirt against the inside edge of the shoulder tape.
+// The roll eases out before reaching either the neck or the sleeve seam.
+const shoulderRoll=(x,y)=>4.6*smooth(1332,1361,y)*smooth(31,59,abs(x))*smooth(100,54,abs(x))
 // Turn continuously onto the yoke at the top and into the straight clasp
 // below. Keep the diagonal taut between these two short bends.
 function backStrap(y){
@@ -108,7 +113,13 @@ function cloth(a,y){
   const [r,back,front]=loft(sections,y)
   const side=sin(a),face=cos(a),x=r*side,w=abs(x),d=y-1120
   const frontHalf=smooth(-.05,.08,face)
-  const underStrap=abs(w-mix(abs(backStrap(y)),frontStrap(y),frontHalf))
+  // Keep the common sleeve block and its sewn edge fixed. Localise the
+  // extra fullness to the front panel and the last 80 mm above the waist.
+  const inset=smooth(.53,.74,face)
+  const lower=1-smooth(1179,1213,y)
+  const apron=mix(inset,frontHalf,lower)
+  const base=mix(bottomX,topX,smooth(1134,1332,y))
+  const underStrap=abs(w-mix(abs(backStrap(y)),mix(base,frontStrap(y),apron),frontHalf))
   const seated=smooth(1119,1134,y)
   const gather=seated*bell(d-20,32)
   // Broad, asymmetric cloth tension with one return beside each deep fold.
@@ -129,16 +140,46 @@ function cloth(a,y){
   const plait=(1-frontHalf)*bell(w-14+.13*(y-1292),6)*bell(y-1248,56)
   const roll=gather*(1.4*sin(11*a+.023*d)+1.75*sin(6*a-.015*d))
   const flutter=free*(flutes*seated*bell(d-30,58)+pull)
-  const radial=roll+flutter+lip-2.8*pit-2.4*plait-2.1*tuck-2.7*fold
-  const z=(front+back)*.5+((front-back)*.5+radial)*face
+  // The fabric tents away from the tucked edge, held by a short return
+  // across the hem. One oblique ridge runs up from each clip.
+  const hem=d-11-4*sin(.086*x+.3)
+  const returnFold=seated*(2.4*bell(hem-7,7)-2.9*bell(hem,4.7))
+  const seam=w+.52*(d-64)-29+14*side
+  const draw=free*bell(d-58,41)*seated
+  const ridge=draw*(2.6*bell(seam-6,8)-1.8*bell(seam+4,7))
+  const sideCut=lower*seated*(1.0*bell(d-19,14)-1.35*bell(d-67,37))*side**4
+  const radial=roll+flutter+lip-2.8*pit-2.4*plait-2.1*tuck-2.7*fold+sideCut
+    +apron*(returnFold+ridge-.85*flutter-.54*lip)
+    -lower*smooth(.84,.98,abs(side))*.38*roll
+  const drape=apron*seated*(6.2*bell(d-102,54)-2.1*bell(d-32,28)+
+    2.1*bell(w-68,34)*bell(d-112,56))
+  const z=(front+back)*.5+((front-back)*.5+radial)*face+drape
   const bowShadow=frontHalf*bell(y-1290+.23*w,43)*smooth(66,42,w)
-  const shadow=.44*bell(d,9)+.46*pit+.29*plait+.27*tuck+.27*fold
+  // Occlusion is drafted against the same patterns as the straps,
+  // ribbon tails, centre placket and back yoke. Sharpen the inner edge
+  // and let the facing roll back into the full light beside it.
+  const band=underStrap-mix(16,mix(12.8,web,apron),frontHalf)
+  const contact=.29*bell(band-.6,4.8)-.11*bell(band-7.5,3.6)
+  const tails=smooth(49,39,w)*smooth(1227,1246,y-.31*w)*smooth(1329,1295,y)
+  const frontDetail=.29*tails+.31*bell(w-11.9,3.1)*smooth(1120,1135,y)*smooth(1335,1275,y)
+  const yoke=y-1294-8*bell(a-PI,.554)
+  const backDetail=(.30*bell(yoke+2.8,3.4)-.11*bell(yoke-3.2,3))*smooth(1,.7,abs(a-PI))
+  const pleatPaint=free*seated*(.28*bell(diagonal+2,5.6)*bell(w-47,43)
+    +.23*bell(pleat,3)*bell(w-37,22)-.13*bell(pleat+8,5))
+  // A broad soft shadow below the high fold, with a narrow strip of
+  // reflected light on the diagonal return to the placket.
+  const pool=bell(d-64+.19*w,54)*smooth(108,94,d+.12*w)*smooth(16,34,d)
+  const crease=bell(seam+5,5)*draw
+  const press=bell(seam-5,4.6)*bell(d-61,37)
+  // Leave the diagonal turns of the front panels to the local fold map.
+  const highTuck=.28*pool-.25*press+.14*crease+.32*bell(hem,3.9)*seated-.70*pleatPaint
+  const shadow=contact+mix(backDetail,frontDetail,frontHalf)+highTuck*apron+pleatPaint+.44*bell(d,9)+.46*pit+.29*plait+.27*tuck+.27*fold
     +.16*clamp(-roll*.41)+.48*clamp(-flutter*.34)+.32*clamp(-lip*.39)
     +.32*bell(y-1332,18)*smooth(95,35,w)
     +.62*smooth(24,9,underStrap)+.40*bowShadow
     +.28*bell(w-101,14)*bell(y-1240,48)
   const neckline=13*smooth(1331,1369,y)*smooth(.52,1,face)
-  return [x+side*radial,y-neckline,z,blend(0xfffbfb,0xc9b3c4,.82*shadow)]
+  return [x+side*radial,y-neckline+shoulderRoll(x,y),z,blend(0xfffbfb,0xc9b3c4,.82*shadow)]
 }
 
 function onBlouse(x,y,side=1,lift=0){
@@ -208,17 +249,37 @@ function body(ctx){
     const t=u*2-1
     const y=mix(1117,1335,v)
     const shade=.61*smooth(.75,1,abs(t))+.48*(bell(y-1161,7)+bell(y-1234,7))*bell(t,.56)+.53*smooth(1260,1325,y)
-    return [...placket(t,y),blend(0xfffbfb,0xd2c0ca,shade)]
+    const button=.31*(bell(y-1158,5)+bell(y-1231,5))*bell(t,.68)
+    const turn=.51*bell(y-1180+5*t,42)+.36*bell(y-1133+3*t,4.7)
+    return [...placket(t,y),blend(0xfffbfb,0xd2c0ca,shade+button+turn+.22*bell(y-1245,13))]
   })
   for(const k of [-1,1]){
     edging.cord(line(73,t=>placket(k,1120+217*t)),.58,0xb7a8b8)
-    edging.cord(line(73,t=>placket(k*.77,1122+214*t)),.33,0xebe1e6)
+    // Topstitch the pressed lip. Bury the two ends of every stitch
+    // into the fabric and catch a little light at the middle.
+    for(let j=0;j<48;j++){
+      const y=1122+j*3.15
+      edging.cord(line(3,t=>{
+        const [x,h,z]=placket(k*.76,y+2.4*t)
+        return [x,h,z-.22+.56*sin(PI*t)]
+      }),.27,0xc7adbc,4)
+    }
     edging.cord(line(28,t=>cloth(k*PI*.5,mix(1130,opening(half).y,t))),.38,0xd2c2ca)
   }
-  edging.cord(line(54,t=>cloth(PI+1.786*(t-.5),1294+8*bell(t-.5,.31))),.68,0xcdbcc7)
+  const yoke=(u,lift)=>cloth(PI+1.786*(u-.5),1294+8*bell(u-.5,.31)+lift)
+  edging.cord(line(54,t=>yoke(t,0)),.60,0xbaacbe)
+  for(let j=0;j<64;j++){
+    edging.cord(line(3,t=>{
+      const [x,h,z]=yoke((j+.75*t)/64,2.8)
+      return [x,h,z+.15-.59*sin(PI*t)]
+    }),.27,0xc7adbc,4)
+  }
   edging.cord(line(46,t=>cloth(PI,1120+181*t)),.44,0xd6c7d2)
   for(const y of [1161,1234]){
     const [x,,z]=placket(0,y)
+    edging.cord(line(12,t=>placket(0,y+16.5*t-8.25)),.46,0xa07d8f)
+    for(const k of [-1,1])
+      edging.cord(line(10,t=>placket(.084*k*sin(t*PI),y+18*t-9)),.33,0xd9bfcd)
     const start=buttons.p.length
     const slope=(placket(0,y+6)[2]-placket(0,y-6)[2])/12
     buttons.oval([x,y,z+.7],6.35,6.35,1.9,0x9c7046)
@@ -251,40 +312,54 @@ function neckline(ctx){
 
   const stand=(u,v)=>{
     const a=u*turn,c=cos(a),forward=clamp(1-abs(sin(a))/.92)*smooth(0,.36,c)
-    const bottom=1357-12*forward,top=1392-34*forward
+    const bottom=1357-19*forward,top=1396-38*forward-8*forward**10
     return [(mix(57,39,v)+1.1*sin(v*PI))*sin(a),
       mix(bottom,top,v),4+mix(49,36,v)*c+16*forward,blend(0xfff8f9,0xd8c6d3,.26+.38*(1-v))]
   }
   band.patch(76,8,stand,false,true)
   band.patch(76,3,(u,v)=>{
     const p=stand(u,1),a=u*turn
-    return [mix(p[0],31*sin(a),v),p[1]-5*v,mix(p[2],2+29*cos(a),v),0xceabb6]
+    return [mix(p[0],28*sin(a),v),p[1]-6*v,mix(p[2],2+25*cos(a),v),blend(0xc8b3c4,0x987e95,v)]
   },false,true)
   band.cord(line(77,t=>stand(t,1)),.85,0xb49daf)
-  band.cord(line(77,t=>stand(t,0)),.75,0xbaa1b0)
+  band.cord(line(77,t=>stand(t,0)),.56,0xd1bdc7)
   // Turned collar band at the back, ending in two pointed, folded leaves.
   const roll=(s,u,v)=>{
     const p=stand((s>0?u:1-u),1)
     const a=u*turn
-    return [p[0]+s*(2+19*v)*sin(a),p[1]-34*v,p[2]+(2+19*v)*cos(a),
-      blend(0xfffbfa,0xdcbdca,.23*(1-v)+.11*cos(a))]
+    return [p[0]+s*(2+20*v)*sin(a),p[1]-38*v,p[2]+(2+20*v)*cos(a),
+      blend(0xfffbfa,0xc5afbf,.46*(1-v)+.16*cos(a))]
   }
   for(const s of [-1,1]){
     const wrap=(u,v)=>roll(s,.19+.31*u,v)
     band.patch(30,7,wrap,s>0)
     band.cord(line(28,t=>wrap(t,1)),.78,0xbfaebb)
     const leaf=(u,v)=>{
-      const A=roll(s,.19*u,0),B=roll(s,.19,1)
-      const x=mix(A[0],mix(s*53,B[0],u),v)
-      const y=mix(A[1],mix(1323,B[1],u),v)
-      const endZ=mix(87,B[2],u)
-      const z=Math.max(mix(A[2],endZ,v)+sin(PI*v)*4.4+sin(PI*u)*8,
-        onBlouse(x,y,1,2.3)[2]-20*smooth(1350,1370,y))
-      return [x,y,z,blend(0xfffafa,0xd4bbc8,.38*bell(u-.96,.15)+.39*(1-v))]
+      const A=roll(s,mix(.031,.19,u),0),B=roll(s,.19,1)
+      const x=mix(A[0],mix(s*49,B[0],u),v)
+      const y=mix(A[1],mix(1324,B[1],u),v)+2.3*sin(PI*v)*sin(PI*u)
+      const endZ=mix(86,B[2],u)
+      const z=mix(A[2],endZ,v)+sin(PI*v)*5*(1-u)+sin(PI*u)*7
+      const hem=.26*bell(v-.98,.064)-.08*bell(v-.84,.07)
+      const shade=.50*smooth(.71,.42,v+.13*u)+.24*bell(u-.89,.20)+.12*bell(u,.13)
+      return [x,y,z,blend(0xfffcfc,0xc5afc2,shade+hem)]
     }
     corners.patch(21,14,leaf,s>0)
+    // Turn the upper edge back on itself, leaving a short upright notch.
+    // Carry its tucked end down behind the bow instead of crossing tips.
+    const returnEdge=(u,v)=>{
+      const a=leaf(0,v),b=stand(s*.030*v,1-v)
+      const p=sin(u*PI)
+      return [mix(a[0],b[0],u)-s*p*1.1,mix(a[1],b[1]-8*v,u)+1.9*p,
+        mix(a[2],b[2]-2*v,u)+1.45*p,blend(0xeee2ed,0x99839a,smooth(.02,.7,u))]
+    }
+    corners.patch(8,14,returnEdge,s<0)
+    corners.patch(21,3,(u,v)=>{
+      const a=leaf(u,1)
+      return [a[0]-2.3*s*v,a[1]-1.2*v,a[2]-2.1*v,0xbca1ae]
+    },s>0)
     for(const edge of [t=>leaf(t,1),t=>leaf(0,t),t=>leaf(t,0)])
-      corners.cord(line(22,edge),.72,0xb997a8)
+      corners.cord(line(22,edge),.63,0xa78598)
     corners.cord(line(20,t=>leaf(t,.94)),.32,0xe6d5dc)
   }
   band.submit(ctx,'Blouse • turned collar band','Chest',{piece:'blouse'})
@@ -326,10 +401,18 @@ function ribbon(ctx){
   const silk=new Cloth(),jewel=new Cloth()
   const teal=0x28a6a8,shade=0x054554,piping=0x105264
   for(const s of [-1,1]){
+    // The narrow ribbon band tucks under each folded leaf near the throat.
+    const tie=(u,v)=>{
+      const x=s*mix(5,38,u)
+      return [x,mix(1330,1344,v)+27*u,mix(89,42,u)-16*u*v+1.2*sin(u*PI)+1.2*sin(v*PI),
+        blend(0x227d83,shade,.32+.50*u+.18*bell(v,.14))]
+    }
+    silk.patch(13,6,tie,s<0)
+    silk.cord(line(13,t=>tie(t,1)),.61,piping)
     // Velvet falls, gathered towards the knot and cut diagonally at the hem.
     function tail(u,v){
       const w=u*2-1
-      const y=mix(1334,mix(1243,1256,u)+(s<0?2:0),v)
+      const y=mix(1334,mix(1254,1266,u)+(s<0?2:0),v)
       const x=s*(mix(8,25,v)+w*mix(6,20,v)+3*sin(PI*v))
       const ridge=sin((w+.29)*PI)*bell(v-.2,.43)
       const z=onBlouse(x,y)[2]+5.8+4.3*(1-v)+3.7*ridge+2.4*bell(v-.91,.22)+1.8*(1-w*w)
@@ -407,7 +490,7 @@ function suspenders(ctx){
       // Keep both the webbing and its slider square to the diagonal.
       const center=s*(face===1?frontStrap(y):backStrap(y))
       const slope=face===1?0:s*(backStrap(y+1)-backStrap(y-1))*.5*smooth(1141,1155,y)
-      const width=face>0?12.8:mix(13.9,12.8,smooth(1304,1332,y))
+      const width=face>0?web:mix(13.9,12.8,smooth(1304,1332,y))
       const dx=w*width/Math.hypot(1,slope)
       const x=center+dx
       y-=slope*dx
@@ -428,7 +511,7 @@ function suspenders(ctx){
       return p
     }
     const over=(w,t,offset=0)=>{
-      const x=s*topX+12.8*w
+      const x=s*mix(crownX,topX,smooth(0,1,t))+mix(web,12.8,t)*w
       const z=mix(onBlouse(x,1332,1)[2],onBlouse(x,1332,-1)[2],t)
       // The upper yoke curves away at the sides. Locate the top of this
       // exact panel column before laying the leather over it.
@@ -438,7 +521,7 @@ function suspenders(ctx){
         if(abs(x)<loft(sections,h)[0]&&z>onBlouse(x,h,-1)[2]&&z<onBlouse(x,h,1)[2])lo=h
         else hi=h
       }
-      return [x,lo+(4.5+offset)*sin(PI*t),z+(4.5+offset)*cos(PI*t)]
+      return [x,lo+shoulderRoll(x,lo)+(1.72+.51*offset)*sin(PI*t),z+(4.5+offset)*cos(PI*t)]
     }
     const ribbon=(fn,n,reverse=false)=>{
       const tape=(u,v)=>{
@@ -454,24 +537,36 @@ function suspenders(ctx){
         braces.cord(line(n,t=>fn(.83*sign,t,.32)),.30,thread)
       }
     }
-    ribbon((w,t,d)=>strap(1,w,mix(1130,1332,t),d),70)
+    ribbon((w,t,d)=>strap(1,w,mix(1140,1332,t),d),70)
     ribbon((w,t,d)=>strap(-1,w,mix(1130,1332,t),d),70,true)
     ribbon(over,28)
     for(const face of [-1,1]){
-      const place=(w,y,lift)=>strap(face,w/(face===1?12.8:13.9),y,lift)
-      const cx=face*s*bottomX
+      const place=(w,y,lift)=>strap(face,w/(face===1?web:13.9),y,lift)
+      const cx=face*s*(face>0?claspX:bottomX)
       const belt=(x,y,d)=>{
         const q=clamp((1121-y)/40)
         const r=.90*(100.4+2*q),depth=.95*(77.4+2*q)
         return [x,y,face*(depth*sqrt(1-(x/r)**2)+d)]
       }
-      fixture(place,0,1136,14.1,4.4,2.1,1.4)
+      if(face>0){
+        // Thread the webbing around the top of a small brass D ring.
+        const ring=(a,d)=>place(13.1*sin(a),1137+7.3*cos(a),.8-3.2*cos(a)+d)
+        silver.cord(line(44,t=>ring(turn*t,0)),1.71,0x8c5631,9)
+        silver.cord(line(44,t=>ring(turn*t,1)),.97,0xf1bf64,7)
+        silver.cord(line(18,t=>ring(PI*(.54+.84*t),1.87)),.38,0xffe8b1)
+        braces.patch(12,6,(u,v)=>{
+          const a=(v-.5)*PI
+          return [...place((2*u-1)*web,1140-3*cos(a),2*sin(a)-1.7),edge]
+        })
+        braces.cord(line(11,t=>place(mix(-11.3,11.3,t),1145,.96)),.41,thread)
+      }else fixture(place,0,1136,14.1,4.4,2.1,1.4)
       // A turned metal lip and prismatic sapphire on the waistband clip.
       const clip=(w,v,extra=0)=>{
-        const y=mix(1088+8*(1-sqrt(1-w*w)),1129.95,v)
-        const dx=w*mix(9.9,11.2,smooth(0,.45,v))
+        const y=mix((face>0?1097:1088)+8*(1-sqrt(1-w*w)),1129.95,v)
+        const dx=w*(face>0?9.5+.7*sin(PI*v)-3.8*smooth(.63,1,v):
+          mix(9.9,11.2,smooth(0,.45,v)))
         const p=belt(cx+dx,y,3.4+1.1*(1-w*w)+extra)
-        if(y>1119)p[2]=mix(p[2],place(dx,1130,.7+extra)[2],smooth(1119,1130,y))
+        if(y>1119)p[2]=mix(p[2],place(dx,1130,(face>0?4:.7)+extra)[2],smooth(1119,1130,y))
         return p
       }
       silver.patch(14,14,(u,v)=>{
@@ -484,20 +579,23 @@ function suspenders(ctx){
       for(const [sx,sy,tint] of [[-1,1,0x56cfff],[1,1,0x108cf1],[-1,-1,0x1b8add],[1,-1,0x1555bd]]){
         gems.patch(5,5,(u,v)=>{
           const r=1-.998*v,w=sx*r*u,k=sy*r*(1-u)
-          const p=belt(cx+8.4*w,1107+13*k,6.1+3.1*v)
+          const p=face>0?clip(.84*w,.56+.35*k+.07*w*w,2.3+2.5*v):
+            belt(cx+8.4*w,1107+13*k,6.1+3.1*v)
           return [...p,blend(tint,0xa6ecff,.38*v+.12*bell(v-.19,.1))]
         },face*sx*sy<0)
       }
-      gems.oval(belt(cx-face*2.36,1111.4,7.7),.98,2.1,.77,0xeafeff,12)
-      const cy=face===1?1183:1293
-      fixture(place,0,cy,14.15,5.75,2.5,1.2)
-      silver.cord(line(9,t=>place(mix(-12.8,12.8,t),cy-.6,2.1)),.85,0x807a8a)
+      if(face>0)gems.oval(clip(-.19,.67,3.8),.93,1.93,.83,0xeafeff,12)
+      else{
+        gems.oval(belt(cx+2.36,1111.4,7.7),.98,2.1,.77,0xeafeff,12)
+        fixture(place,0,1293,14.15,5.75,2.5,1.2)
+        silver.cord(line(9,t=>place(mix(-12.8,12.8,t),1292.4,2.1)),.85,0x807a8a)
+      }
     }
     if(s===1){
-      const [x,y,z]=strap(1,0,1228)
-      const slope=(strap(1,1,y)[2]-strap(1,-1,y)[2])/25.6
+      const [x,y,z]=strap(1,0,1234)
+      const slope=(strap(1,1,y)[2]-strap(1,-1,y)[2])/(2*web)
       const rise=(strap(1,0,y+15)[2]-strap(1,0,y-15)[2])/30
-      sparkle(gems,x,y,z+4.5,22,.08,slope,rise)
+      sparkle(gems,x,y,z+7.3,24,.035,.57*slope,rise)
       braces.oval([x,y,z+1.7],4.5,6,3.2,edge,12)
     }
   }

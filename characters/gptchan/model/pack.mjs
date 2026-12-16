@@ -4,6 +4,7 @@ import {addJacket} from './parka.mjs'
 import {fitBoots} from './boots.mjs'
 import {fitCollar,collarPrint,onCollar} from './collar.mjs'
 import {fitHair} from './hair.mjs'
+import {iris} from './iris.mjs'
 import {fitFace} from './face.mjs'
 import {fitWrists} from './wrists.mjs'
 import {fitPouch} from './pouch.mjs'
@@ -98,7 +99,9 @@ function assemble(source,body,cloth,far){
     }
     return doc.meshes.push(m)-1
   })
-  doc.images=old.images.map(image=>({...image,bufferView:view(image.bufferView)}))
+  const eyes=new Map(old.textures.filter(t=>t.name?.startsWith('Sapphire • ')).map(t=>[t.source,t.name.endsWith('L')]))
+  doc.images=old.images.map((image,i)=>({...image,bufferView:eyes.has(i)
+    ?put(iris(viewBytes(source,image.bufferView),eyes.get(i))):view(image.bufferView)}))
   const index=new Map()
   for(const [i,n] of old.nodes.entries()){
     if(collarPrint(n))continue
@@ -248,7 +251,7 @@ export async function pack(body,far){
   fitBoots(source)
   fitCollar(source)
   fitHair(source)
-  fitFace(source)
+  fitFace(source,{gp:true})
   fitPouch(source)
   fitWrists(source)
   const bytes=assemble(source,body,cloth,far)

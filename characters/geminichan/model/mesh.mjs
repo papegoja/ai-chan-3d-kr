@@ -8,7 +8,7 @@ const lengths={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}
 const types={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}
 const align=n=>(n+3)&~3
 
-export function model(path) {
+export function model(path, {label="제미나이쨩", tag="gemini"}={}) {
   const bytes=readFileSync(path)
   const end=20+bytes.readUInt32LE(12)
   const glb=JSON.parse(bytes.subarray(20,end)), bin=bytes.subarray(end+8)
@@ -66,7 +66,8 @@ export function model(path) {
       const sum=pairs.reduce((s,[,v])=>s+v,0)
       assert(pairs.length<=4&&sum>0,name+' weights at '+i)
       pairs.forEach(([bone,v],j)=>{
-        assert(joint.has(bone)&&joint.get(bone)<256,'Missing joint '+bone)
+        if(!joint.has(bone))joint.set(bone,rig.joints.findIndex(i=>nodes[i].name===bone))
+        assert(joint.get(bone)>=0&&joint.get(bone)<256,'Missing joint '+bone)
         joints[4*i+j]=joint.get(bone)
         values[4*i+j]=v/sum
       })
@@ -80,11 +81,11 @@ export function model(path) {
     const isHair=name.startsWith('Hair • ')
     const kind=extras.kind??(isHair?'hair':name.startsWith('Tights')?'stocking':name.startsWith('Loafers / leather')?'leather':
       /neck skin|neckline skin/i.test(name)?'skin':metalness>.22?'metal':'fabric')
-    const material=materials.push({name,extras:{kind,gemini:true},doubleSided:side===2,
+    const material=materials.push({name,extras:{kind,[tag]:true},doubleSided:side===2,
       pbrMetallicRoughness:{baseColorFactor:[...new Color(hex).toArray(),1],roughnessFactor:roughness,metallicFactor:metalness}})-1
     const indices=store(g.index.array,'SCALAR',false,34963)
     const mesh=meshes.push({name,primitives:[{attributes,indices,material}]})-1
-    const node={name,mesh,skin:0,extras:{...extras,sourceGroup:'제미나이쨩/'+(isHair?'hair':'garment')+'/'+name}}
+    const node={name,mesh,skin:0,extras:{...extras,sourceGroup:label+'/'+(isHair?'hair':'garment')+'/'+name}}
     scene.nodes.push(nodes.push(node)-1)
     keep.add(node)
     return node
@@ -115,6 +116,7 @@ export function model(path) {
     const material=pick('materials',m=>{
       const map=m.pbrMetallicRoughness.baseColorTexture
       if(map)map.index=tex(map.index)
+      if(m.occlusionTexture)m.occlusionTexture.index=tex(m.occlusionTexture.index)
       return m
     })
     const remap=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,acc(v)]))
@@ -156,5 +158,5 @@ export function model(path) {
     for(const b of chunks){b.copy(file,start);start+=align(b.length)}
     return file
   }
-  return {glb,nodes,scene,rig,keep,prim,attr,data,store,add,encode}
+  return {glb,nodes,scene,rig,keep,prim,attr,data,store,add,encode,label,tag}
 }
