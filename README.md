@@ -93,7 +93,7 @@ npm run build -- claudechan
 
 ## 대기 동작
 
-왼쪽은 낮 조명에서 본 얼굴, 오른쪽은 노을 아래의 전신입니다. 미리보기는 3초마다 반복되며, 아래 링크에서 12초 분량의 영상을 내려받을 수 있습니다.
+왼쪽은 낮 조명에서 본 얼굴, 오른쪽은 노을 아래의 전신입니다. 미리보기는 3초마다 반복됩니다. 12초짜리 전체 영상에서는 카메라가 정면 가까이에서 옆으로 천천히 돌았다가 처음 위치로 돌아옵니다.
 
 ### 지피쨩 대기 동작
 
@@ -111,7 +111,7 @@ npm run build -- claudechan
 
 [![클로드쨩의 얼굴과 전신을 나란히 담은 3초 반복 미리보기](docs/claude-chan/idle.webp)](docs/claude-chan/idle.mp4)
 
-[클로드쨩 대기 동작 영상 보기](docs/claude-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
+[클로드쨩 대기 동작 영상 내려받기](https://raw.githubusercontent.com/papegoja/ai-chan-3d-kr/main/docs/claude-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
 
 ## 캐릭터별 작업
 

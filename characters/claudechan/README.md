@@ -55,7 +55,7 @@ npm run build -- claudechan
 
 [![클로드쨩의 얼굴과 전신을 나란히 담은 3초 반복 미리보기](../../docs/claude-chan/idle.webp)](../../docs/claude-chan/idle.mp4)
 
-[클로드쨩 대기 동작 영상 보기](../../docs/claude-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
+[클로드쨩 대기 동작 영상 내려받기](https://raw.githubusercontent.com/papegoja/ai-chan-3d-kr/main/docs/claude-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
 
 ## 블라우스와 조끼
 

@@ -1,6 +1,6 @@
 # 지피쨩 · GP-chan
 
-[전체 캐릭터 목록](../../README.md) · [디자인 시트](https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters/gptchan/original)
+[전체 캐릭터 목록](../../README.md) · [디자인 시트](https://github.com/nonunsaram/ai-chan-sheets-kr/tree/414d2538895559a8115a303a0ce03f4176ad9480/characters/gptchan/original) · [뷰어 화면](#뷰어-화면) · [대기 동작](#대기-동작)
 
 은빛 단발의 지피쨩을 3D로 보고 움직여 볼 수 있습니다. 재킷과 홀터넥 차림을 오가며 같은 동작을 비교하거나, 얼굴을 확대해 시선과 표정을 조절해 보세요.
 
@@ -38,6 +38,31 @@ npm run build -- gptchan
 | C | 색을 빼고 모델의 형태를 보는 클레이 모드 전환 |
 
 원하는 구도에서 바로 열려면 주소 표시줄의 `GP-chan.html` 뒤에 `#Pose/0/head/27/2`를 붙여 보세요. 얼굴이 살짝 돌아간 상태로 열립니다. `?light=sunset#Run/0.23/body/65/3/color/halter`를 붙이면 노을 아래에서 홀터넥 차림으로 달리는 장면을 볼 수 있습니다.
+
+## 뷰어 화면
+
+| 옅은 미소 · 얼굴 확대 | 재킷 뒷면 · 후드 확대 |
+| :---: | :---: |
+| [![낮 조명에서 옅은 미소를 짓는 지피쨩과 표정 조절 패널](../../docs/gp-chan/viewer-face.jpg)](../../docs/gp-chan/viewer-face.jpg) | [![재킷의 후드와 등판 로고를 뒤에서 본 모습](../../docs/gp-chan/viewer-hood.jpg)](../../docs/gp-chan/viewer-hood.jpg) |
+| **밤 · 홀터넥 차림으로 전력 질주** | **노을 · 재킷을 입고 달리기** |
+| [![밤 조명에서 홀터넥 차림으로 전력 질주하는 지피쨩](../../docs/gp-chan/viewer-sprint.jpg)](../../docs/gp-chan/viewer-sprint.jpg) | [![노을을 배경으로 재킷을 입고 달리는 지피쨩의 옆모습](../../docs/gp-chan/viewer-run.jpg)](../../docs/gp-chan/viewer-run.jpg) |
+
+<details>
+<summary>지피쨩 모바일 뷰어 화면 보기</summary>
+
+| 얼굴 확대 | 달리기 | 대기 |
+| :---: | :---: | :---: |
+| [![모바일 뷰어에서 얼굴을 확대한 모습과 하단 표정 조절 패널](../../docs/gp-chan/mobile-face.jpg)](../../docs/gp-chan/mobile-face.jpg) | [![모바일 뷰어에서 노을을 배경으로 달리는 모습](../../docs/gp-chan/mobile-run.jpg)](../../docs/gp-chan/mobile-run.jpg) | [![모바일 뷰어에서 밤 조명으로 본 대기 자세](../../docs/gp-chan/mobile-idle.jpg)](../../docs/gp-chan/mobile-idle.jpg) |
+
+</details>
+
+## 대기 동작
+
+왼쪽에서는 얼굴을 가까이, 오른쪽에서는 재킷을 입은 전신을 볼 수 있습니다. 카메라가 옆으로 돌 때 시선과 옷자락의 움직임을 살펴보세요.
+
+[![지피쨩의 대기 동작을 두 시점에서 담은 3초 반복 미리보기](../../docs/gp-chan/idle.webp)](../../docs/gp-chan/idle.mp4)
+
+[지피쨩 대기 동작 영상 내려받기](https://raw.githubusercontent.com/papegoja/ai-chan-3d-kr/main/docs/gp-chan/idle.mp4) · MP4 · 12초 · 1920 × 1080 · 60 fps
 
 ## 모델 편집하기
 
